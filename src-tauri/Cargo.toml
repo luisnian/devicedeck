@@ -1,7 +1,8 @@
 [package]
 name = "devicedeck"
 version = "0.1.0"
-description = "Native Apple device preview & development environment"
+license = "MIT"
+description = "DeviceDeck: terminal, local servers and device previews in one desktop app"
 edition = "2021"
 rust-version = "1.80"
 default-run = "devicedeck"

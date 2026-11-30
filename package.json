@@ -1,9 +1,10 @@
 {
   "name": "devicedeck",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
-  "description": "Native Apple device preview & development environment",
+  "description": "Build locally. Preview everywhere.",
   "scripts": {
     "dev:web": "vite --port 1420 --strictPort",
     "build:agent": "node scripts/build-agent.mjs",
