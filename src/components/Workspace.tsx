@@ -42,6 +42,7 @@ import {
   IconShield,
   IconStatusBar,
   IconLaptop,
+  IconSidebar,
   IconPin,
   IconTablet,
   IconTouch,
@@ -564,10 +565,21 @@ function Toolbar({ scale0 }: { scale0: number }) {
   const setSettingsOpen = useApp((s) => s.setSettingsOpen);
   const takeScreenshots = useApp((s) => s.takeScreenshots);
   const shotDir = useApp((s) => s.settings.screenshots.dir);
+  const sidebarHidden = useApp((s) => s.settings.layout.sidebarHidden);
   const t = useT();
 
   return (
     <div className="toolbar" data-tauri-drag-region>
+      <button
+        className={`btn btn-icon ${sidebarHidden ? "is-on" : ""}`}
+        aria-label={sidebarHidden ? t("toolbar.showSidebar") : t("toolbar.hideSidebar")}
+        aria-pressed={sidebarHidden}
+        title={`${sidebarHidden ? t("toolbar.showSidebar") : t("toolbar.hideSidebar")} (${/Mac/i.test(navigator.platform) ? "⌘" : "Ctrl+"}B)`}
+        onClick={() => update((s) => void (s.layout.sidebarHidden = !s.layout.sidebarHidden))}
+        data-testid="toggle-sidebar"
+      >
+        <IconSidebar />
+      </button>
       {count === 1 && <SlotControls index={0} scale={scale0} />}
       <div className="spacer" data-tauri-drag-region />
       <div className="seg" role="group" aria-label={t("toolbar.count")}>
@@ -621,7 +633,7 @@ export function Workspace() {
   }, [previewUrl]);
 
   return (
-    <main className="workspace">
+    <main className="workspace" data-testid="workspace">
       <Toolbar scale0={scale0} />
       <UrlBar />
       <div className="stage" data-count={count} data-testid="stage">

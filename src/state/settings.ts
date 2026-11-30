@@ -45,7 +45,7 @@ export interface SlotSettings {
 export interface Settings {
   version: 1;
   language: Language;
-  layout: { sidebarRatio: number };
+  layout: { sidebarRatio: number; sidebarHidden: boolean };
   projects: { recent: RecentProject[]; activePath: string | null; defaultDir: string | null };
   devices: { count: 1 | 2 | 3; slots: SlotSettings[] };
   preview: {
@@ -88,7 +88,7 @@ export function defaultSettings(): Settings {
   return {
     version: 1,
     language: "auto",
-    layout: { sidebarRatio: DEFAULT_SIDEBAR_RATIO },
+    layout: { sidebarRatio: DEFAULT_SIDEBAR_RATIO, sidebarHidden: false },
     projects: { recent: [], activePath: null, defaultDir: null },
     devices: {
       count: 1,
@@ -167,6 +167,7 @@ export function normalizeSettings(raw: unknown): Settings {
 
   const layout = isObj(raw.layout) ? raw.layout : {};
   d.layout.sidebarRatio = clampSidebarRatio(num(layout.sidebarRatio, d.layout.sidebarRatio, 0, 1));
+  d.layout.sidebarHidden = layout.sidebarHidden === true;
 
   const projects = isObj(raw.projects) ? raw.projects : {};
   const recent: RecentProject[] = [];

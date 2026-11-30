@@ -43,6 +43,10 @@ button { font: inherit; color: inherit; }
 .app.is-dragging iframe { pointer-events: none; }
 .sidebar { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: linear-gradient(180deg, #181a1e, #131417); border-right: 1px solid var(--border); }
 .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: radial-gradient(1200px 700px at 50% 20%, #1d1f25, #121316 70%); }
+.app.sidebar-hidden .sidebar { visibility: hidden; overflow: hidden; border: 0; pointer-events: none; }
+.app.sidebar-hidden .divider { visibility: hidden; pointer-events: none; }
+/* macOS draws the traffic lights over the top-left corner: keep clear of them when the sidebar is hidden. */
+.is-mac.sidebar-hidden .toolbar { padding-left: 84px; }
 .divider { position: relative; cursor: col-resize; background: transparent; touch-action: none; z-index: 5; }
 .divider::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); transition: background .15s, width .15s, left .15s; }
 .divider:hover::after, .divider:focus-visible::after, .is-dragging .divider::after { background: var(--accent); width: 3px; left: 2px; border-radius: 2px; }

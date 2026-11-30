@@ -185,6 +185,8 @@ export const es: Record<Key, string> = {
   "toolbar.safeArea": "Mostrar área segura",
   "toolbar.touch": "Emulación táctil",
   "toolbar.systemUi": "Barra de estado e indicador de inicio",
+  "toolbar.hideSidebar": "Ocultar el panel lateral",
+  "toolbar.showSidebar": "Mostrar el panel lateral",
   "toolbar.shot": "Hacer captura",
   "toolbar.shotTo": "Guardar en {dir}",
   "toolbar.shotFirst": "Hacer captura (primero elige una carpeta)",

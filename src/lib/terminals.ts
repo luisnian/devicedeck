@@ -35,6 +35,8 @@ export function setTerminalFontSize(size: number) {
 }
 
 function safeFit(e: Entry) {
+  // A hidden panel measures 0 px; fitting then would shrink the shell to a couple of columns.
+  if (!e.term.element || e.term.element.clientWidth < 80) return;
   try {
     e.fit.fit();
   } catch {

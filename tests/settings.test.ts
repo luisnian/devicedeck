@@ -62,6 +62,8 @@ describe("settings persistence", () => {
     expect(clampSidebarRatio(0.01)).toBe(MIN_SIDEBAR_RATIO);
     expect(clampSidebarRatio(0.99)).toBe(MAX_SIDEBAR_RATIO);
     expect(normalizeSettings({ layout: { sidebarRatio: 0.5 } }).layout.sidebarRatio).toBe(0.5);
+    expect(normalizeSettings({ layout: { sidebarHidden: true } }).layout.sidebarHidden).toBe(true);
+    expect(normalizeSettings({ layout: { sidebarHidden: "yes" } }).layout.sidebarHidden).toBe(false);
     expect(normalizeSettings({ layout: { sidebarRatio: "wide" } }).layout.sidebarRatio).toBe(DEFAULT_SIDEBAR_RATIO);
   });
 

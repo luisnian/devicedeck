@@ -192,6 +192,8 @@ export const en = {
   "toolbar.safeArea": "Show safe area",
   "toolbar.touch": "Touch emulation",
   "toolbar.systemUi": "Status bar and home indicator",
+  "toolbar.hideSidebar": "Hide side panel",
+  "toolbar.showSidebar": "Show side panel",
   "toolbar.shot": "Take screenshot",
   "toolbar.shotTo": "Save to {dir}",
   "toolbar.shotFirst": "Take screenshot (choose a folder first)",

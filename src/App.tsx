@@ -12,6 +12,7 @@ const MIN_WORKSPACE_PX = 420;
 export default function App() {
   const hydrated = useApp((s) => s.hydrated);
   const ratio = useApp((s) => s.settings.layout.sidebarRatio);
+  const hidden = useApp((s) => s.settings.layout.sidebarHidden);
   const os = useApp((s) => s.info?.os);
   const update = useApp((s) => s.update);
   const t = useT();
@@ -38,6 +39,9 @@ export default function App() {
       } else if (key === "s" && e.shiftKey) {
         e.preventDefault();
         void s.takeScreenshots();
+      } else if (key === "b" && !e.shiftKey) {
+        e.preventDefault();
+        s.update((st) => void (st.layout.sidebarHidden = !st.layout.sidebarHidden));
       } else if (key === "o") {
         e.preventDefault();
         void s.chooseProject();
@@ -73,8 +77,8 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      className={`app ${os === "macos" ? "is-mac" : ""} ${drag !== null ? "is-dragging" : ""}`}
-      style={{ gridTemplateColumns: `${(effective * 100).toFixed(3)}% 7px 1fr` }}
+      className={`app ${os === "macos" ? "is-mac" : ""} ${drag !== null ? "is-dragging" : ""} ${hidden ? "sidebar-hidden" : ""}`}
+      style={{ gridTemplateColumns: hidden ? "0 0 1fr" : `${(effective * 100).toFixed(3)}% 7px 1fr` }}
       data-testid="app"
       data-ready={hydrated}
     >

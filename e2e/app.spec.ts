@@ -384,3 +384,24 @@ test.describe("GitHub sync", () => {
     await ctx.close();
   });
 });
+
+test.describe("side panel toggle", () => {
+  test("hides the left column, gives the preview the space, and remembers it", async ({ page }) => {
+    await open(page);
+    const before = (await page.getByTestId("workspace").boundingBox())!.width;
+    await page.getByTestId("toggle-sidebar").click();
+    await expect(page.getByTestId("app")).toHaveClass(/sidebar-hidden/);
+    await expect(page.getByTestId("sidebar")).toBeHidden();
+    await expect.poll(async () => (await page.getByTestId("workspace").boundingBox())!.width).toBeGreaterThan(before * 1.4);
+    await expect(page.getByTestId("toggle-sidebar")).toHaveAttribute("aria-pressed", "true");
+
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"sidebarHidden":true');
+    await page.reload();
+    await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+    await expect(page.getByTestId("app")).toHaveClass(/sidebar-hidden/);
+
+    await page.keyboard.press("Control+b");
+    await expect(page.getByTestId("app")).not.toHaveClass(/sidebar-hidden/);
+    await expect(page.getByTestId("sidebar")).toBeVisible();
+  });
+});
