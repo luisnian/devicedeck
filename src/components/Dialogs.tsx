@@ -57,6 +57,29 @@ export function ConfirmDialog() {
   );
 }
 
+/** Shown once, before anything can run: the terminal is not a sandbox. */
+export function FirstRunNotice() {
+  const hydrated = useApp((s) => s.hydrated);
+  const accepted = useApp((s) => s.settings.terminalNoticeAccepted);
+  const update = useApp((s) => s.update);
+  const t = useT();
+  if (!hydrated || accepted) return null;
+  return (
+    <div className="scrim">
+      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="first-run-title" data-testid="first-run-notice">
+        <h2 id="first-run-title">{t("firstRun.title")}</h2>
+        <p>{t("firstRun.body")}</p>
+        <p>{t("firstRun.sim")}</p>
+        <div className="dialog-actions">
+          <button className="btn btn-primary" autoFocus onClick={() => update((s) => void (s.terminalNoticeAccepted = true))} data-testid="first-run-ok">
+            {t("firstRun.ok")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GithubDialog() {
   const g = useApp((s) => s.github);
   const settings = useApp((s) => s.settings);
@@ -297,7 +320,7 @@ export function SettingsDialog() {
         <section>
           <h3>{t("settings.about")}</h3>
           <p className="hint">
-            PDI Device Lab {info?.version} · {info?.os} {info?.arch}
+            DeviceDeck {info?.version} · {info?.os} {info?.arch}
             <br />
             {t("settings.local")}
           </p>

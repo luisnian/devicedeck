@@ -46,10 +46,10 @@ export function effectiveInsets(insets: Insets, viewportFitCover: boolean): Inse
 
 export function safeAreaCssVars(insets: Insets): Record<string, string> {
   return {
-    "--pdi-sai-top": `${insets.top}px`,
-    "--pdi-sai-right": `${insets.right}px`,
-    "--pdi-sai-bottom": `${insets.bottom}px`,
-    "--pdi-sai-left": `${insets.left}px`,
+    "--dd-sai-top": `${insets.top}px`,
+    "--dd-sai-right": `${insets.right}px`,
+    "--dd-sai-bottom": `${insets.bottom}px`,
+    "--dd-sai-left": `${insets.left}px`,
   };
 }
 

@@ -1,12 +1,12 @@
 /**
- * PDI Device Lab preview agent.
+ * DeviceDeck preview agent.
  *
  * Injected by the local preview proxy into every HTML page shown in a device
  * frame. It runs *inside* the previewed page and cooperates with the host UI
  * through `postMessage`:
  *
  *  - applies device identity (User-Agent, platform, maxTouchPoints),
- *  - drives the `--pdi-sai-*` variables that the proxy substituted for
+ *  - drives the `--dd-sai-*` variables that the proxy substituted for
  *    `env(safe-area-inset-*)`, honouring `viewport-fit=cover`,
  *  - emulates touch from mouse input,
  *  - reports navigation state and handles back / forward / reload,
@@ -32,12 +32,12 @@ interface AgentConfig {
 
 declare global {
   interface Window {
-    __PDI_CONFIG__?: Partial<AgentConfig>;
+    __DEVICEDECK_CONFIG__?: Partial<AgentConfig>;
     __PDI_AGENT__?: boolean;
   }
 }
 
-const MARK = "__pdi";
+const MARK = "__devicedeck";
 
 (function main() {
   if (window.__PDI_AGENT__) return;
@@ -48,7 +48,7 @@ const MARK = "__pdi";
     touch: false,
     maxTouchPoints: 0,
     devicePixelRatio: 1,
-    ...(window.__PDI_CONFIG__ ?? {}),
+    ...(window.__DEVICEDECK_CONFIG__ ?? {}),
   };
 
   // The host app is the only legitimate receiver. Pin messages to its origin
@@ -96,10 +96,10 @@ const MARK = "__pdi";
     const cover = usesViewportFitCover();
     const i = cover ? config.insets : { top: 0, right: 0, bottom: 0, left: 0 };
     const s = document.documentElement.style;
-    s.setProperty("--pdi-sai-top", `${i.top}px`);
-    s.setProperty("--pdi-sai-right", `${i.right}px`);
-    s.setProperty("--pdi-sai-bottom", `${i.bottom}px`);
-    s.setProperty("--pdi-sai-left", `${i.left}px`);
+    s.setProperty("--dd-sai-top", `${i.top}px`);
+    s.setProperty("--dd-sai-right", `${i.right}px`);
+    s.setProperty("--dd-sai-bottom", `${i.bottom}px`);
+    s.setProperty("--dd-sai-left", `${i.left}px`);
     return cover;
   }
 
@@ -155,7 +155,7 @@ const MARK = "__pdi";
   }
 
   // ── touch emulation ────────────────────────────────────────────────
-  const SCROLLBAR_STYLE_ID = "__pdi_touch_style";
+  const SCROLLBAR_STYLE_ID = "__dd_touch_style";
   let touchOn = false;
   let down: { x: number; y: number; lastX: number; lastY: number; moved: boolean; target: Element; scroller: Element | null } | null = null;
   let suppressClick = false;

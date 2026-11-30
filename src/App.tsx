@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ConfirmDialog, GithubDialog, SettingsDialog, Toasts } from "./components/Dialogs";
+import { ConfirmDialog, FirstRunNotice, GithubDialog, SettingsDialog, Toasts } from "./components/Dialogs";
 import { Sidebar } from "./components/Sidebar";
 import { Workspace } from "./components/Workspace";
 import { useT } from "./i18n/index";
@@ -121,6 +121,7 @@ export default function App() {
         </div>
       )}
       <ConfirmDialog />
+      <FirstRunNotice />
       <SettingsDialog />
       <GithubDialog />
       <Toasts />

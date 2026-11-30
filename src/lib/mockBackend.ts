@@ -156,11 +156,14 @@ export function createMockBackend(): Backend {
       return "/home/mock";
     },
     async settingsLoad() {
-      const raw = localStorage.getItem("pdi-mock-settings");
-      return { value: raw ? JSON.parse(raw) : null, recovered: false };
+      const raw = localStorage.getItem("dd-mock-settings");
+      // e2e tests start with the first-run notice accepted unless ?firstRun=1
+      let value = raw ? JSON.parse(raw) : null;
+      if (!q.get("firstRun")) value = { ...(value ?? {}), terminalNoticeAccepted: value?.terminalNoticeAccepted ?? true };
+      return { value, recovered: false };
     },
     async settingsSave(value) {
-      localStorage.setItem("pdi-mock-settings", JSON.stringify(value));
+      localStorage.setItem("dd-mock-settings", JSON.stringify(value));
     },
     async saveScreenshot(dir, fileName, dataBase64) {
       const store = ((window as unknown as { __PDI_SHOTS__?: unknown[] }).__PDI_SHOTS__ ??= []);
@@ -183,7 +186,7 @@ export function createMockBackend(): Backend {
         window.setTimeout(() => ghListeners.forEach((l) => l({ type: "error", message: "The GitHub CLI (gh) is not installed." })), 50);
         return dir ?? "/home/mock/Downloads/github";
       }
-      const names = ["raw-studio", "pano-studio", "pdi-device-lab-app", "modobulb", "old-notes"];
+      const names = ["raw-studio", "pano-studio", "devicedeck-app", "modobulb", "old-notes"];
       window.setTimeout(() => {
         ghListeners.forEach((l) => l({ type: "listed", total: names.length }));
         names.forEach((name, i) =>

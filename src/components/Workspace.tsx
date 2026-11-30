@@ -640,7 +640,7 @@ export function Workspace() {
   const scale0 = useSlotScales((st) => st.scales[0]);
 
   useEffect(() => {
-    document.title = previewUrl ? `PDI Device Lab — ${shortUrl(previewUrl)}` : "PDI Device Lab";
+    document.title = previewUrl ? `DeviceDeck — ${shortUrl(previewUrl)}` : "DeviceDeck";
   }, [previewUrl]);
 
   return (

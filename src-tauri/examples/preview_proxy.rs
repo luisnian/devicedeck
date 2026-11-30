@@ -3,7 +3,7 @@
 //! usage: cargo run --example preview_proxy -- http://127.0.0.1:4173 [config-json]
 //! Prints `PROXY_READY http://127.0.0.1:<port>` when listening.
 
-use pdi_device_lab_lib::proxy::{start, validate_target, PreviewConfig};
+use devicedeck_lib::proxy::{start, validate_target, PreviewConfig};
 
 #[tokio::main]
 async fn main() {

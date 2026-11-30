@@ -45,6 +45,8 @@ export interface SlotSettings {
 export interface Settings {
   version: 1;
   language: Language;
+  /** The user has read that the terminal runs with their permissions (not a sandbox). */
+  terminalNoticeAccepted: boolean;
   layout: { sidebarRatio: number; sidebarHidden: boolean };
   projects: { recent: RecentProject[]; activePath: string | null; defaultDir: string | null };
   devices: { count: 1 | 2 | 3; slots: SlotSettings[] };
@@ -88,6 +90,7 @@ export function defaultSettings(): Settings {
   return {
     version: 1,
     language: "auto",
+    terminalNoticeAccepted: false,
     layout: { sidebarRatio: DEFAULT_SIDEBAR_RATIO, sidebarHidden: false },
     projects: { recent: [], activePath: null, defaultDir: null },
     devices: {
@@ -199,6 +202,7 @@ export function normalizeSettings(raw: unknown): Settings {
     allowExternal: bool(preview.allowExternal, d.preview.allowExternal),
     ...normalizeFlags(preview, d.preview),
   };
+  d.terminalNoticeAccepted = raw.terminalNoticeAccepted === true;
   d.language = raw.language === "en" || raw.language === "es" ? raw.language : "auto";
 
   d.screenshots.dir = str(isObj(raw.screenshots) ? raw.screenshots.dir : null, null);

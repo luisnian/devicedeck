@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PDI Device Lab",
+  "productName": "DeviceDeck",
   "version": "0.1.0",
-  "identifier": "dev.pdi.devicelab",
+  "identifier": "dev.devicedeck.app",
   "build": {
     "beforeDevCommand": "npm run build:agent && npm run dev:web",
     "devUrl": "http://127.0.0.1:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PDI Device Lab",
+        "title": "DeviceDeck",
         "width": 1480,
         "height": 920,
         "minWidth": 980,
@@ -32,7 +32,7 @@
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "Preview local web apps in realistic Apple devices",
-    "longDescription": "PDI Device Lab runs your dev server in an integrated terminal and previews it inside realistic iPhone and iPad frames.",
+    "longDescription": "DeviceDeck runs your dev server in an integrated terminal and previews it inside realistic iPhone and iPad frames.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

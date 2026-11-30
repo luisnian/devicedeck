@@ -257,7 +257,7 @@ enum GithubEvent {
 
 /// Clone or fast-forward every repository of `owner` (default: the signed-in user)
 /// into `dir` (default: `~\\github` on Windows, `~/Downloads/github` elsewhere). Returns the resolved folder at once;
-/// progress arrives as `pdi://github` events.
+/// progress arrives as `devicedeck://github` events.
 #[tauri::command]
 pub fn github_sync(
     app: tauri::AppHandle,
@@ -277,7 +277,7 @@ pub fn github_sync(
     let shown = target.to_string_lossy().into_owned();
     std::thread::spawn(move || {
         let emit = |e: GithubEvent| {
-            let _ = app.emit("pdi://github", e);
+            let _ = app.emit("devicedeck://github", e);
         };
         let result = (|| -> Result<crate::github::Summary, String> {
             crate::github::check_tools()?;

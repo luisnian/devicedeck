@@ -1,7 +1,7 @@
 //! Local preview proxy.
 //!
 //! Every device frame gets its own loopback-only HTTP listener that forwards to
-//! the user's dev server. Sitting in the middle lets PDI Device Lab:
+//! the user's dev server. Sitting in the middle lets DeviceDeck:
 //!
 //! * make the page embeddable (drops `X-Frame-Options` / `frame-ancestors`),
 //! * inject a small *agent* script (safe-area variables, touch emulation,
@@ -279,16 +279,16 @@ impl ProxyState {
 static ENV_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)env\(\s*safe-area-inset-(top|right|bottom|left)").unwrap());
 
-/// `env(safe-area-inset-top, 20px)` → `var(--pdi-sai-top, 20px)`.
+/// `env(safe-area-inset-top, 20px)` → `var(--dd-sai-top, 20px)`.
 pub fn rewrite_safe_area(text: &str) -> String {
     if !text.contains("safe-area-inset") && !text.contains("SAFE-AREA-INSET") {
         return text.to_string();
     }
-    ENV_RE.replace_all(text, "var(--pdi-sai-$1").into_owned()
+    ENV_RE.replace_all(text, "var(--dd-sai-$1").into_owned()
 }
 
 pub fn inject_agent(html: &str, config_json: &str) -> String {
-    let tag = format!("<script>window.__PDI_CONFIG__={config_json};</script><script src=\"/__pdi__/agent.js\"></script>");
+    let tag = format!("<script>window.__DEVICEDECK_CONFIG__={config_json};</script><script src=\"/__devicedeck__/agent.js\"></script>");
     let lower = html.to_ascii_lowercase();
     let insert_after_tag = |name: &str| -> Option<usize> {
         let start = lower.find(&format!("<{name}"))?;
@@ -366,7 +366,7 @@ code{{background:#24262c;padding:2px 6px;border-radius:5px;color:#e8e9ed;font-si
 <p>Start your server in the terminal; this page retries automatically.</p>
 <p style="font-size:12px;opacity:.7">{msg}</p></div>
 <script>
-try{{parent.postMessage({{__pdi:1,type:"error",message:"unreachable"}},"*")}}catch(e){{}}
+try{{parent.postMessage({{__devicedeck:1,type:"error",message:"unreachable"}},"*")}}catch(e){{}}
 setTimeout(function(){{location.reload()}},1500)
 </script>"##
     );
@@ -402,7 +402,7 @@ async fn handle(
     req: Request<Incoming>,
 ) -> Result<Response<Body>, Infallible> {
     let path = req.uri().path().to_string();
-    if path == "/__pdi__/agent.js" {
+    if path == "/__devicedeck__/agent.js" {
         let mut r = Response::new(full(AGENT_JS));
         r.headers_mut().insert(
             header::CONTENT_TYPE,
@@ -412,7 +412,7 @@ async fn handle(
             .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         return Ok(r);
     }
-    if path == "/__pdi__/health" {
+    if path == "/__devicedeck__/health" {
         return Ok(Response::new(full("ok")));
     }
     if !host_allowed(&state, &req) {
@@ -924,9 +924,9 @@ mod tests {
         assert!(validate_target("http://example.com/", true).is_ok());
         let (t, _) = validate_target("https://localhost:3000/x", false).unwrap();
         assert!(t.tls && t.local && t.origin() == "https://localhost:3000");
-        let (t, _) = validate_target("https://pdi.example.com/", true).unwrap();
-        assert!(t.tls && !t.local && t.port == 443 && t.origin() == "https://pdi.example.com");
-        assert!(validate_target("https://pdi.example.com/", false).is_err());
+        let (t, _) = validate_target("https://app.example.com/", true).unwrap();
+        assert!(t.tls && !t.local && t.port == 443 && t.origin() == "https://app.example.com");
+        assert!(validate_target("https://app.example.com/", false).is_err());
         assert!(validate_target("file:///etc/passwd", false).is_err());
         assert!(validate_target("javascript:alert(1)", false).is_err());
         assert!(validate_target("nonsense", false).is_err());
@@ -936,15 +936,15 @@ mod tests {
     fn rewrites_safe_area_env() {
         assert_eq!(
             rewrite_safe_area("padding-top: env(safe-area-inset-top);"),
-            "padding-top: var(--pdi-sai-top);"
+            "padding-top: var(--dd-sai-top);"
         );
         assert_eq!(
             rewrite_safe_area("margin:env(safe-area-inset-bottom, 20px)"),
-            "margin:var(--pdi-sai-bottom, 20px)"
+            "margin:var(--dd-sai-bottom, 20px)"
         );
         assert_eq!(
             rewrite_safe_area("max(12px, env( safe-area-inset-left))"),
-            "max(12px, var(--pdi-sai-left))"
+            "max(12px, var(--dd-sai-left))"
         );
         assert_eq!(rewrite_safe_area("a{color:red}"), "a{color:red}");
     }
@@ -956,7 +956,7 @@ mod tests {
             "<!doctype html><html><head><title>x</title></head><body></body></html>",
             cfg,
         );
-        assert!(a.contains("<head><script>window.__PDI_CONFIG__"));
+        assert!(a.contains("<head><script>window.__DEVICEDECK_CONFIG__"));
         assert!(a.starts_with("<!doctype html>"));
         let b = inject_agent("<!DOCTYPE html><HTML><HEAD lang=a><meta></HEAD>", cfg);
         assert!(b.contains("<HEAD lang=a><script>"));
@@ -1110,9 +1110,9 @@ mod tests {
         .unwrap();
         let (head, body) = get(proxy.port, "/").await;
         let body = String::from_utf8(body).unwrap();
-        assert!(body.contains("/__pdi__/agent.js"));
+        assert!(body.contains("/__devicedeck__/agent.js"));
         assert!(body.contains("\"userAgent\":\"TestUA/1.0 iPhone\""));
-        assert!(body.contains("var(--pdi-sai-bottom,8px)"));
+        assert!(body.contains("var(--dd-sai-bottom,8px)"));
         let lh = head.to_ascii_lowercase();
         assert!(!lh.contains("x-frame-options"));
         assert!(
@@ -1161,11 +1161,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             String::from_utf8(get(proxy.port, "/a.css").await.1).unwrap(),
-            "a{top:var(--pdi-sai-top)}"
+            "a{top:var(--dd-sai-top)}"
         );
         assert!(String::from_utf8(get(proxy.port, "/a.js").await.1)
             .unwrap()
-            .contains("var(--pdi-sai-left)"));
+            .contains("var(--dd-sai-left)"));
         assert_eq!(get(proxy.port, "/img.png").await.1, png);
     }
 
@@ -1204,7 +1204,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let (head, body) = get(proxy.port, "/__pdi__/agent.js").await;
+        let (head, body) = get(proxy.port, "/__devicedeck__/agent.js").await;
         assert!(head.contains("200"));
         assert_eq!(body, AGENT_JS.as_bytes());
     }
@@ -1405,7 +1405,7 @@ mod tests {
         .unwrap();
         let (head, body) = get(proxy.port, "/").await;
         let body = String::from_utf8(body).unwrap();
-        assert!(body.contains("secure") && body.contains("/__pdi__/agent.js"));
+        assert!(body.contains("secure") && body.contains("/__devicedeck__/agent.js"));
         let lh = head.to_ascii_lowercase();
         assert!(lh.contains("set-cookie: sid=1; path=/; httponly"), "{lh}");
         assert!(!lh.contains("secure;") && !lh.contains("domain="));

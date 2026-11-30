@@ -1,4 +1,4 @@
-# PDI Device Lab
+# DeviceDeck
 
 Native desktop app (macOS and Windows) to preview **local web apps inside realistic Apple device frames**, with a real terminal and dev-server manager beside it. Independent of any other project. No accounts, analytics, telemetry or network calls of its own.
 

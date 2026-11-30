@@ -59,12 +59,12 @@ test.describe("terminal", () => {
   test("shell is interactive and persists across tab switches", async ({ page }) => {
     await open(page);
     await expect(page.locator(".xterm-rows").first()).toContainText("Welcome to the mock shell", { timeout: 5000 });
-    await typeInTerm(page, "echo hello-pdi\n");
-    await expect(page.locator(".xterm-rows").first()).toContainText("hello-pdi");
+    await typeInTerm(page, "echo hello-dd\n");
+    await expect(page.locator(".xterm-rows").first()).toContainText("hello-dd");
     await page.getByTestId("new-shell").click();
     await expect(page.getByTestId("tab-shell")).toHaveCount(2);
     await page.getByTestId("tab-shell").first().locator(".tab-main").click();
-    await expect(page.locator(".xterm-rows").first()).toContainText("hello-pdi");
+    await expect(page.locator(".xterm-rows").first()).toContainText("hello-dd");
   });
 
   test("command bar runs in the shell and keeps history", async ({ page }) => {
@@ -143,7 +143,7 @@ test.describe("preview", () => {
   });
 
   test("unreachable server shows connection error screen", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("pdi-mock-settings", JSON.stringify({ v: 1, preview: { mode: "direct" } })));
+    await page.addInitScript(() => localStorage.setItem("dd-mock-settings", JSON.stringify({ v: 1, preview: { mode: "direct" } })));
     await open(page, "&unreachable=1");
     await page.getByTestId("url-input").fill("http://127.0.0.1:1/");
     await page.getByTestId("url-input").press("Enter");
@@ -200,20 +200,20 @@ test("toolbar Fit label matches the frame scale", async ({ page }) => {
 test.describe("project profiles", () => {
   const seed = async (page: Page, extra: Record<string, unknown> = {}) => {
     await page.addInitScript((e) => {
-      if (localStorage.getItem("pdi-mock-settings")) return;
+      if (localStorage.getItem("dd-mock-settings")) return;
       const layoutA = {
         devices: { count: 2, slots: [{ deviceId: "macbook-pro-16", orientation: "landscape", zoom: "fit" }, { deviceId: "ipad-pro-11", orientation: "portrait", zoom: 0.5 }, { deviceId: "iphone-12", orientation: "portrait", zoom: "fit" }] },
         preview: { safeAreaOverlay: true, systemUi: true, touch: false, geo: { enabled: false, lat: 43.32, lon: -1.98, label: "La Concha" } },
       };
       localStorage.setItem(
-        "pdi-mock-settings",
+        "dd-mock-settings",
         JSON.stringify({
           version: 1,
           projects: {
             activePath: null,
             recent: [
               { path: "/work/planner", name: "planner", command: "npm run dev", lastOpened: 2, layout: layoutA },
-              { path: "/work/pdi", name: "pdi", command: "npm run dev", lastOpened: 1 },
+              { path: "/work/demo", name: "demo", command: "npm run dev", lastOpened: 1 },
             ],
           },
           ...(e as object),
@@ -234,12 +234,12 @@ test.describe("project profiles", () => {
     await expect(page.getByTestId("layout-2")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("caption-name-0")).toHaveText("MacBook Pro 16-inch");
     await expect(page.getByTestId("caption-name-1")).toHaveText("iPad Pro 11-inch");
-    await openRecent(page, "pdi");
+    await openRecent(page, "demo");
     await page.getByTestId("layout-1").click();
     await expect(page.getByTestId("layout-1")).toHaveAttribute("aria-pressed", "true");
     await openRecent(page, "planner");
     await expect(page.getByTestId("layout-2")).toHaveAttribute("aria-pressed", "true");
-    await openRecent(page, "pdi");
+    await openRecent(page, "demo");
     await expect(page.getByTestId("layout-1")).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -250,7 +250,7 @@ test.describe("project profiles", () => {
     await page.getByTestId("server-start").click();
     await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
 
-    await openRecent(page, "pdi"); // no confirmation dialog, nothing is stopped
+    await openRecent(page, "demo"); // no confirmation dialog, nothing is stopped
     await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
     await expect(status(page)).toHaveAttribute("data-status", "idle");
     await page.getByTestId("project-button").click();
@@ -269,7 +269,7 @@ test.describe("project profiles", () => {
     await openRecent(page, "planner");
     await page.getByTestId("server-start").click();
     await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
-    await openRecent(page, "pdi");
+    await openRecent(page, "demo");
     await page.getByTestId("project-button").click();
     await page.getByTestId("stop-background").click();
     await expect(page.getByTestId("stop-background")).toHaveCount(0);
@@ -281,11 +281,11 @@ test.describe("project profiles", () => {
   test("auto-start launches the server when the project opens", async ({ page }) => {
     await seed(page);
     await open(page);
-    await openRecent(page, "pdi");
+    await openRecent(page, "demo");
     await page.getByTestId("project-button").click();
     await page.getByTestId("autostart").check();
     await page.keyboard.press("Escape");
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"autoStart":true');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dd-mock-settings") ?? "")).toContain('"autoStart":true');
     // A fresh launch starts the server on its own.
     await page.reload();
     await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
@@ -302,7 +302,7 @@ test.describe("language", () => {
     await expect(page.getByTestId("settings-dialog")).toContainText("Ajustes");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("server-start")).toContainText("Iniciar");
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"language":"es"');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dd-mock-settings") ?? "")).toContain('"language":"es"');
     await expect(page.getByTestId("preview-empty")).toContainText("Aún no hay vista previa");
     await page.reload();
     await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
@@ -360,7 +360,7 @@ test.describe("GitHub sync", () => {
     await expect(page.getByTestId("github-list")).toContainText("failed: diverged");
     await expect(page.getByTestId("github-start")).toHaveText("Sync again");
     // the resolved folder is remembered for the folder picker
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain("/home/mock/Downloads/github");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dd-mock-settings") ?? "")).toContain("/home/mock/Downloads/github");
   });
 
   test("a missing gh shows an actionable error", async ({ page }) => {
@@ -395,7 +395,7 @@ test.describe("side panel toggle", () => {
     await expect.poll(async () => (await page.getByTestId("workspace").boundingBox())!.width).toBeGreaterThan(before * 1.4);
     await expect(page.getByTestId("toggle-sidebar")).toHaveAttribute("aria-pressed", "true");
 
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"sidebarHidden":true');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dd-mock-settings") ?? "")).toContain('"sidebarHidden":true');
     await page.reload();
     await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
     await expect(page.getByTestId("app")).toHaveClass(/sidebar-hidden/);
@@ -438,5 +438,21 @@ test.describe("device-only mode", () => {
     await page.getByTestId("enter-focus").click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("app")).toHaveClass(/sidebar-hidden/);
+  });
+});
+
+
+test.describe("first run", () => {
+  test("shows the terminal-is-not-a-sandbox notice once and remembers it", async ({ page }) => {
+    await page.goto("/?firstRun=1");
+    const notice = page.getByTestId("first-run-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("not a sandbox");
+    await page.getByTestId("first-run-ok").click();
+    await expect(notice).toBeHidden();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dd-mock-settings") ?? "")).toContain('"terminalNoticeAccepted":true');
+    await page.goto("/?firstRun=1");
+    await page.waitForSelector('[data-testid="workspace"]');
+    await expect(page.getByTestId("first-run-notice")).toHaveCount(0);
   });
 });

@@ -3,7 +3,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PDI Device Lab",
+        "title": "DeviceDeck",
         "width": 1480,
         "height": 920,
         "minWidth": 980,

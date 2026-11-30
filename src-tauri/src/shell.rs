@@ -255,7 +255,7 @@ pub fn build_spec(a: BuildArgs) -> Result<SpawnSpec, String> {
     let mut env = vec![
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
-        ("TERM_PROGRAM".to_string(), "PDI-Device-Lab".to_string()),
+        ("TERM_PROGRAM".to_string(), "DeviceDeck".to_string()),
     ];
     if !cfg!(windows) && std::env::var_os("LANG").is_none() {
         env.push(("LANG".into(), "en_US.UTF-8".into()));

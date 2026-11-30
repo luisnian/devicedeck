@@ -4,7 +4,7 @@
  * origin registered for a slot.
  */
 export interface AgentMessage {
-  __pdi: 1;
+  __devicedeck: 1;
   type: string;
   [key: string]: unknown;
 }
@@ -32,7 +32,7 @@ function install() {
   installed = true;
   window.addEventListener("message", (e: MessageEvent) => {
     const m = e.data as AgentMessage | null;
-    if (!m || typeof m !== "object" || m.__pdi !== 1) return;
+    if (!m || typeof m !== "object" || m.__devicedeck !== 1) return;
     for (const f of frames.values()) {
       if (e.source !== f.win()) continue;
       const origin = f.origin();
@@ -65,7 +65,7 @@ export function postToFrame(slotId: string, msg: Record<string, unknown>): boole
   const f = frames.get(slotId);
   const win = f?.win();
   if (!f || !win) return false;
-  win.postMessage({ __pdi: 1, ...msg }, f.origin() ?? "*");
+  win.postMessage({ __devicedeck: 1, ...msg }, f.origin() ?? "*");
   return true;
 }
 

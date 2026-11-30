@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    pdi_device_lab_lib::run()
+    devicedeck_lib::run()
 }

@@ -12,7 +12,12 @@ const MAX_BYTES: usize = 1024 * 1024;
 
 pub struct Store {
     path: PathBuf,
+    /// Settings file of the app's previous name (PDI Device Lab), copied once.
+    legacy: Option<PathBuf>,
 }
+
+/// Bundle identifier of the app before it was renamed to DeviceDeck.
+pub const LEGACY_IDENTIFIER: &str = "dev.pdi.devicelab";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,10 +32,42 @@ impl Store {
     pub fn new(dir: PathBuf) -> Self {
         Self {
             path: dir.join("settings.json"),
+            legacy: None,
         }
     }
 
+    /// Like [`Store::new`], and on first run copies `settings.json` from the
+    /// sibling directory of the previous identifier. The old file is left in
+    /// place; nothing is ever deleted.
+    pub fn with_migration(dir: PathBuf) -> Self {
+        let legacy = dir
+            .parent()
+            .map(|p| p.join(LEGACY_IDENTIFIER).join("settings.json"));
+        Self {
+            path: dir.join("settings.json"),
+            legacy,
+        }
+    }
+
+    fn migrate(&self) {
+        let Some(old) = &self.legacy else { return };
+        if self.path.exists() || !old.is_file() {
+            return;
+        }
+        let Ok(bytes) = fs::read(old) else { return };
+        if bytes.len() > MAX_BYTES
+            || !matches!(serde_json::from_slice::<Value>(&bytes), Ok(v) if v.is_object())
+        {
+            return;
+        }
+        if let Some(parent) = self.path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(&self.path, bytes);
+    }
+
     pub fn load(&self) -> Result<LoadResult, String> {
+        self.migrate();
         match fs::read(&self.path) {
             Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
                 Ok(v) if v.is_object() => Ok(LoadResult {
@@ -85,6 +122,42 @@ fn unix_secs() -> u64 {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn settings_of_the_previous_app_name_are_copied_once() {
+        let root = tempfile::tempdir().unwrap();
+        let old = root.path().join(LEGACY_IDENTIFIER);
+        let new = root.path().join("dev.devicedeck.app");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(
+            old.join("settings.json"),
+            br#"{"version":1,"recentProjects":[{"path":"/a"}]}"#,
+        )
+        .unwrap();
+        let first = Store::with_migration(new.clone()).load().unwrap();
+        assert_eq!(first.value["recentProjects"][0]["path"], "/a");
+        assert!(old.join("settings.json").exists(), "the old file is kept");
+        // later changes in the new location win; the old file is not read again
+        let s = Store::with_migration(new.clone());
+        s.save(&json!({"version":1,"recentProjects":[]})).unwrap();
+        fs::write(old.join("settings.json"), br#"{"changed":true}"#).unwrap();
+        assert_eq!(
+            Store::with_migration(new).load().unwrap().value["recentProjects"],
+            json!([])
+        );
+    }
+
+    #[test]
+    fn invalid_legacy_settings_are_ignored() {
+        let root = tempfile::tempdir().unwrap();
+        let old = root.path().join(LEGACY_IDENTIFIER);
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("settings.json"), b"[1,2]").unwrap();
+        let r = Store::with_migration(root.path().join("dev.devicedeck.app"))
+            .load()
+            .unwrap();
+        assert!(r.value.is_null() && !r.recovered);
+    }
 
     #[test]
     fn missing_file_loads_as_null() {

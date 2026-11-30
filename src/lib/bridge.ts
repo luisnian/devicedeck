@@ -153,11 +153,11 @@ async function createNativeBackend(): Promise<Backend> {
     previewUpdate: (id, config) => invoke("preview_update", { id, config }),
     previewClose: (id) => invoke("preview_close", { id }),
     async onPtyEvent(handler) {
-      return listen<PtyEvent>("pdi://pty", (e) => handler(e.payload));
+      return listen<PtyEvent>("devicedeck://pty", (e) => handler(e.payload));
     },
     githubSync: (dir, owner) => invoke("github_sync", { dir, owner }),
     async onGithubEvent(handler) {
-      return listen<GithubEvent>("pdi://github", (e) => handler(e.payload));
+      return listen<GithubEvent>("devicedeck://github", (e) => handler(e.payload));
     },
     async pickDirectory(title, defaultPath) {
       const r = await dialog.open({ directory: true, multiple: false, title, defaultPath });
