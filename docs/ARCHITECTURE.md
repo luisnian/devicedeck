@@ -42,3 +42,7 @@ Zustand store (`state/app.ts`); settings schema v1 (`state/settings.ts`) normali
 ## i18n
 
 `src/i18n/{en,es}.ts` + `index.ts`: `tr()` (fuera de React) y `useT()` (hook). La clave `Key` se deriva del diccionario inglés y `es` es `Record<Key,string>`, por lo que una clave que falte rompe `tsc`. Ajuste `language: auto|en|es` (auto = `navigator.language`).
+
+## GitHub sync (`src-tauri/src/github.rs`)
+
+Sin shell: `gh repo list --json name,url` y `git clone` / `git -C <repo> pull --ff-only` con argumentos fijos y `credential.helper=!gh auth git-credential` (los repos privados usan la sesión de `gh`). Los nombres de repo deben ser `[A-Za-z0-9._-]` y no empezar por `.`. El comando `github_sync` devuelve la carpeta al instante y emite eventos `pdi://github` (`listed`, `repo`, `done`, `error`); solo una sincronización a la vez.

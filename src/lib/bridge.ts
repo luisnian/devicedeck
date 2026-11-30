@@ -17,6 +17,20 @@ export interface SessionInfo {
   alive: boolean;
 }
 
+export type GithubOutcome = { kind: "cloned" | "updated" | "upToDate" } | { kind: "skipped" | "failed"; message: string };
+export interface GithubSummary {
+  cloned: number;
+  updated: number;
+  upToDate: number;
+  skipped: number;
+  failed: number;
+}
+export type GithubEvent =
+  | { type: "listed"; total: number }
+  | { type: "repo"; name: string; index: number; total: number; outcome: GithubOutcome }
+  | { type: "done"; summary: GithubSummary }
+  | { type: "error"; message: string };
+
 export type PtyEvent =
   | { type: "data"; id: string; data: string }
   | { type: "exit"; id: string; code: number | null; signal: string | null; stopped: boolean }
@@ -95,6 +109,8 @@ export interface Backend {
   previewUpdate(id: string, config: PreviewConfig): Promise<void>;
   previewClose(id: string): Promise<void>;
   onPtyEvent(handler: (e: PtyEvent) => void): Promise<() => void>;
+  githubSync(dir: string | null, owner: string | null): Promise<string>;
+  onGithubEvent(handler: (e: GithubEvent) => void): Promise<() => void>;
   pickDirectory(title: string, defaultPath?: string): Promise<string | null>;
   revealInFolder(path: string): Promise<void>;
   openExternal(url: string): Promise<void>;
@@ -138,6 +154,10 @@ async function createNativeBackend(): Promise<Backend> {
     previewClose: (id) => invoke("preview_close", { id }),
     async onPtyEvent(handler) {
       return listen<PtyEvent>("pdi://pty", (e) => handler(e.payload));
+    },
+    githubSync: (dir, owner) => invoke("github_sync", { dir, owner }),
+    async onGithubEvent(handler) {
+      return listen<GithubEvent>("pdi://github", (e) => handler(e.payload));
     },
     async pickDirectory(title, defaultPath) {
       const r = await dialog.open({ directory: true, multiple: false, title, defaultPath });

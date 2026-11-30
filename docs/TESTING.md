@@ -32,3 +32,7 @@ E2E runs the UI against a simulated backend (`src/lib/mockBackend.ts`) and the r
 
 - `tests/i18n.test.ts`: paridad de claves y marcadores `{x}` es/en, resolución de idioma, ida y vuelta de `layout`/`autoStart`.
 - `e2e/app.spec.ts` (*project profiles*, *language*): layout propio por proyecto, servidor que sobrevive al cambio, parada en segundo plano, autoarranque, idioma persistente y automático.
+
+## GitHub sync
+
+`github.rs` se prueba con repositorios locales reales (clonar, al día, avance rápido, divergencia sin tocar, carpeta ajena, nombres peligrosos). La llamada a `gh` solo se prueba parseando su JSON; el flujo completo se verifica con la app simulada (`e2e/app.spec.ts`, *GitHub sync*).

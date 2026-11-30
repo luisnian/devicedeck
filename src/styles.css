@@ -280,3 +280,12 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .mac-menubar { position: absolute; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: rgba(20,20,24,.55); backdrop-filter: blur(20px); color: #f2f2f5; font: 500 13px var(--font); }
 .mb-right { margin-left: auto; }
 .window-menu { width: 320px; }
+
+/* GitHub sync */
+.gh-progress { height: 6px; border-radius: 3px; background: var(--border, #8884); overflow: hidden; margin: 10px 0 4px; }
+.gh-progress > i { display: block; height: 100%; background: var(--accent, #0a84ff); transition: width 0.15s; }
+.gh-list { list-style: none; margin: 8px 0; padding: 0; max-height: 260px; overflow: auto; font-size: 12.5px; }
+.gh-list li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 2px; border-bottom: 1px solid var(--border, #8882); }
+.gh-list li span { opacity: 0.75; text-align: right; }
+.gh-list .gh-failed span { color: var(--danger, #ff453a); opacity: 1; }
+.gh-list .gh-cloned span, .gh-list .gh-updated span { color: var(--ok, #30d158); opacity: 1; }

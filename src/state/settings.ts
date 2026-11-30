@@ -57,6 +57,7 @@ export interface Settings {
     geo: GeoSettings;
   };
   screenshots: { dir: string | null };
+  github: { dir: string | null; owner: string };
   terminal: { shell: ShellChoice; fontSize: number; history: string[]; serverHistory: string[] };
 }
 
@@ -99,6 +100,7 @@ export function defaultSettings(): Settings {
     },
     preview: { mode: "proxy", safeAreaOverlay: false, systemUi: true, touch: true, allowExternal: false, geo: { enabled: false, lat: GEO_PRESETS[0].lat, lon: GEO_PRESETS[0].lon, label: GEO_PRESETS[0].label } },
     screenshots: { dir: null },
+    github: { dir: null, owner: "" },
     terminal: { shell: "default", fontSize: 12.5, history: [], serverHistory: [] },
   };
 }
@@ -199,6 +201,8 @@ export function normalizeSettings(raw: unknown): Settings {
   d.language = raw.language === "en" || raw.language === "es" ? raw.language : "auto";
 
   d.screenshots.dir = str(isObj(raw.screenshots) ? raw.screenshots.dir : null, null);
+  const gh = isObj(raw.github) ? raw.github : {};
+  d.github = { dir: str(gh.dir, null), owner: typeof gh.owner === "string" && /^[A-Za-z0-9-]{0,39}$/.test(gh.owner.trim()) ? gh.owner.trim() : "" };
 
   const term = isObj(raw.terminal) ? raw.terminal : {};
   const shells: ShellChoice[] = ["default", "zsh", "bash", "sh", "powershell", "pwsh", "cmd"];

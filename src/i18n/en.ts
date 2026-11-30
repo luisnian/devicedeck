@@ -107,6 +107,27 @@ export const en = {
   "settings.about": "About",
   "settings.local": "Local only: no accounts, analytics, telemetry or uploads.",
 
+  // github
+  "github.menu": "Sync GitHub projects…",
+  "github.menuHint": "Clone and update all your repositories",
+  "github.title": "Sync GitHub projects",
+  "github.intro": "Clones the repositories you own that are missing and runs git pull (fast-forward only) on the ones you already have, in {dir}. Nothing is merged, overwritten or deleted.",
+  "github.start": "Sync now",
+  "github.again": "Sync again",
+  "github.running": "Syncing…",
+  "github.listing": "Listing your repositories…",
+  "github.count": "{done} of {total} repositories",
+  "github.cloned": "cloned",
+  "github.updated": "updated",
+  "github.upToDate": "up to date",
+  "github.skipped": "skipped",
+  "github.failed": "failed",
+  "github.summary": "Cloned {cloned} · updated {updated} · up to date {upToDate} · skipped {skipped} · failed {failed}",
+  "github.show": "Show folder",
+  "github.dirEmpty": "GitHub folder: ~/Downloads/github",
+  "github.chooseDir": "Folder for your GitHub projects",
+  "github.owner": "GitHub user or organisation (empty = the account signed in with gh)",
+
   // devices
   "badge.verified": "Verified",
   "badge.concept": "Concept",

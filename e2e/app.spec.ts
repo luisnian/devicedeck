@@ -347,3 +347,40 @@ test.describe("project detection", () => {
     await expect(status(page)).toHaveAttribute("data-status", "idle");
   });
 });
+
+test.describe("GitHub sync", () => {
+  test("button opens the dialog, shows progress and a summary", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("github-sync").click();
+    await expect(page.getByTestId("github-dialog")).toContainText("Downloads/github");
+    await page.getByTestId("github-start").click();
+    await expect(page.getByTestId("github-summary")).toContainText("Cloned 1 · updated 1 · up to date 2 · skipped 0 · failed 1", { timeout: 5000 });
+    await expect(page.getByTestId("github-list").locator("li")).toHaveCount(5);
+    await expect(page.getByTestId("github-list")).toContainText("failed: diverged");
+    await expect(page.getByTestId("github-start")).toHaveText("Sync again");
+    // the resolved folder is remembered for the folder picker
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain("/home/mock/Downloads/github");
+  });
+
+  test("a missing gh shows an actionable error", async ({ page }) => {
+    await open(page, "&ghFail=1");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("github-sync").click();
+    await page.getByTestId("github-start").click();
+    await expect(page.getByTestId("github-error")).toContainText("GitHub CLI");
+    await expect(page.getByTestId("github-start")).toBeEnabled();
+  });
+
+  test("dialog speaks Spanish", async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: "es-ES" });
+    const page = await ctx.newPage();
+    await page.goto(`/?devUrl=${encodeURIComponent(fixture.url)}`);
+    await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("github-sync").click();
+    await expect(page.getByTestId("github-dialog")).toContainText("Sincronizar proyectos de GitHub");
+    await expect(page.getByTestId("github-start")).toHaveText("Sincronizar ahora");
+    await ctx.close();
+  });
+});

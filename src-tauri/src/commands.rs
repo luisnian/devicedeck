@@ -186,3 +186,56 @@ pub fn preview_close(state: State<'_, AppState>, id: String) -> Result<(), Strin
     }
     Ok(())
 }
+
+// ───────────── GitHub sync ─────────────
+
+static GITHUB_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase", tag = "type")]
+enum GithubEvent {
+    Listed { total: usize },
+    Repo { name: String, index: usize, total: usize, outcome: crate::github::Outcome },
+    Done { summary: crate::github::Summary },
+    Error { message: String },
+}
+
+/// Clone or fast-forward every repository of `owner` (default: the signed-in user)
+/// into `dir` (default: `~/Downloads/github`). Returns the resolved folder at once;
+/// progress arrives as `pdi://github` events.
+#[tauri::command]
+pub fn github_sync(app: tauri::AppHandle, dir: Option<String>, owner: Option<String>) -> Result<String, String> {
+    use tauri::Emitter;
+    let target = match dir.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        Some(d) => shell::expand_home(d),
+        None => shell::home_dir().ok_or("cannot find the home folder")?.join("Downloads").join("github"),
+    };
+    std::fs::create_dir_all(&target).map_err(|e| format!("cannot create {}: {e}", target.display()))?;
+    if GITHUB_RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("A sync is already running.".into());
+    }
+    let shown = target.to_string_lossy().into_owned();
+    std::thread::spawn(move || {
+        let emit = |e: GithubEvent| {
+            let _ = app.emit("pdi://github", e);
+        };
+        let result = (|| -> Result<crate::github::Summary, String> {
+            crate::github::check_tools()?;
+            let repos = crate::github::list_repos(owner.as_deref())?;
+            emit(GithubEvent::Listed { total: repos.len() });
+            let mut summary = crate::github::Summary::default();
+            for (i, repo) in repos.iter().enumerate() {
+                let outcome = crate::github::sync_repo(&target, repo);
+                summary.add(&outcome);
+                emit(GithubEvent::Repo { name: repo.name.clone(), index: i + 1, total: repos.len(), outcome });
+            }
+            Ok(summary)
+        })();
+        match result {
+            Ok(summary) => emit(GithubEvent::Done { summary }),
+            Err(message) => emit(GithubEvent::Error { message }),
+        }
+        GITHUB_RUNNING.store(false, Ordering::SeqCst);
+    });
+    Ok(shown)
+}

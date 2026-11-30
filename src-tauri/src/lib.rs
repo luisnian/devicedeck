@@ -5,6 +5,7 @@
 
 pub mod commands;
 pub mod fsops;
+pub mod github;
 pub mod port;
 pub mod proxy;
 pub mod pty;
@@ -77,6 +78,7 @@ pub fn run() {
             commands::preview_open,
             commands::preview_update,
             commands::preview_close,
+            commands::github_sync,
         ])
         .build(tauri::generate_context!())
         .expect("error while building PDI Device Lab");

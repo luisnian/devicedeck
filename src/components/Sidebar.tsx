@@ -91,6 +91,18 @@ function ProjectMenu() {
           >
             {t("project.openFolder")}
           </button>
+          <button
+            className="menu-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              useApp.getState().setGithubOpen(true);
+            }}
+            data-testid="github-sync"
+          >
+            <span className="menu-main">{t("github.menu")}</span>
+            <span className="menu-sub">{t("github.menuHint")}</span>
+          </button>
           {active && (
             <label className="menu-check" data-testid="autostart-row">
               <input type="checkbox" checked={!!active.autoStart} onChange={(e) => setAutoStart(e.target.checked)} data-testid="autostart" />

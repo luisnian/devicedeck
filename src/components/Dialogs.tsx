@@ -3,6 +3,7 @@ import { useT } from "../i18n/index";
 import { useApp } from "../state/app";
 import { IconX } from "./Icons";
 import type { Language, ShellChoice } from "../state/settings";
+import { getBackend, type GithubOutcome } from "../lib/bridge";
 
 export function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -49,6 +50,78 @@ export function ConfirmDialog() {
           </button>
           <button className={`btn ${req.danger ? "btn-danger" : "btn-primary"}`} autoFocus onClick={() => resolve(true)} data-testid="confirm-ok">
             {req.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GithubDialog() {
+  const g = useApp((s) => s.github);
+  const settings = useApp((s) => s.settings);
+  const setOpen = useApp((s) => s.setGithubOpen);
+  const start = useApp((s) => s.startGithubSync);
+  const t = useT();
+  useEffect(() => {
+    if (!g.open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !g.running && setOpen(false);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [g.open, g.running, setOpen]);
+  if (!g.open) return null;
+  const shownDir = g.dir ?? settings.github.dir ?? "~/Downloads/github";
+  const pct = g.total ? Math.round((g.done / g.total) * 100) : 0;
+  const label = (o: GithubOutcome) => {
+    if ("message" in o) return `${t(o.kind === "skipped" ? "github.skipped" : "github.failed")}: ${o.message}`;
+    return t(o.kind === "cloned" ? "github.cloned" : o.kind === "updated" ? "github.updated" : "github.upToDate");
+  };
+  return (
+    <div className="scrim" onMouseDown={() => !g.running && setOpen(false)}>
+      <div className="dialog dialog-wide" role="dialog" aria-modal="true" aria-label={t("github.title")} onMouseDown={(e) => e.stopPropagation()} data-testid="github-dialog">
+        <header className="dialog-head">
+          <h2>{t("github.title")}</h2>
+          <button className="btn btn-icon btn-bare" aria-label={t("settings.close")} disabled={g.running} onClick={() => setOpen(false)}>
+            <IconX />
+          </button>
+        </header>
+        <p className="hint">{t("github.intro", { dir: shownDir })}</p>
+        {g.error && (
+          <div className="server-note" role="alert" data-testid="github-error">
+            {g.error}
+          </div>
+        )}
+        {(g.running || g.items.length > 0) && (
+          <>
+            <div className="gh-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} data-testid="github-progress">
+              <i style={{ width: `${pct}%` }} />
+            </div>
+            <p className="hint" data-testid="github-count">
+              {g.total ? t("github.count", { done: g.done, total: g.total }) : t("github.listing")}
+            </p>
+            <ul className="gh-list" data-testid="github-list">
+              {g.items.map((i) => (
+                <li key={i.name} className={`gh-${i.outcome.kind}`}>
+                  <b>{i.name}</b>
+                  <span>{label(i.outcome)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {g.summary && (
+          <p className="hint" data-testid="github-summary">
+            {t("github.summary", { cloned: g.summary.cloned, updated: g.summary.updated, upToDate: g.summary.upToDate, skipped: g.summary.skipped, failed: g.summary.failed })}
+          </p>
+        )}
+        <div className="dialog-actions">
+          {g.dir && !g.running && (
+            <button className="btn" onClick={() => void getBackend().then((b) => b.revealInFolder(g.dir!))}>
+              {t("github.show")}
+            </button>
+          )}
+          <button className="btn btn-primary" disabled={g.running} onClick={() => void start()} data-testid="github-start">
+            {g.running ? t("github.running") : g.summary || g.error ? t("github.again") : t("github.start")}
           </button>
         </div>
       </div>
@@ -190,6 +263,33 @@ export function SettingsDialog() {
               </button>
             )}
           </div>
+        </section>
+
+        <section>
+          <h3>GitHub</h3>
+          <div className="field-row">
+            <span className="grow mono small">{settings.github.dir ?? t("github.dirEmpty")}</span>
+            <button
+              className="btn btn-small"
+              onClick={() =>
+                void getBackend().then(async (b) => {
+                  const d = await b.pickDirectory(t("github.chooseDir"), settings.github.dir ?? undefined);
+                  if (d) update((s) => void (s.github.dir = d));
+                })
+              }
+            >
+              {t("settings.choose")}
+            </button>
+            {settings.github.dir && (
+              <button className="btn btn-small" onClick={() => update((s) => void (s.github.dir = null))}>
+                {t("settings.reset")}
+              </button>
+            )}
+          </div>
+          <label className="field">
+            <span>{t("github.owner")}</span>
+            <input value={settings.github.owner} placeholder="luisnian" spellCheck={false} onChange={(e) => update((s) => void (s.github.owner = e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 39)))} data-testid="github-owner" />
+          </label>
         </section>
 
         <section>

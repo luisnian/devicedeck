@@ -8,7 +8,7 @@
  *   devUrl=http://127.0.0.1:4173   URL the fake `npm run dev` announces
  *   proxy=http://127.0.0.1:5555    origin returned by previewOpen (a real proxy)
  */
-import type { Backend, PreviewConfig, PtyEvent, SessionInfo, SpawnArgs } from "./bridge";
+import type { Backend, GithubEvent, PreviewConfig, PtyEvent, SessionInfo, SpawnArgs } from "./bridge";
 
 const enc = new TextEncoder();
 const b64 = (s: string) => {
@@ -22,6 +22,7 @@ export function createMockBackend(): Backend {
   const devUrl = q.get("devUrl") ?? "http://127.0.0.1:4173/";
   const proxyOrigin = q.get("proxy");
   const listeners = new Set<(e: PtyEvent) => void>();
+  const ghListeners = new Set<(e: GithubEvent) => void>();
   const emit = (e: PtyEvent) => listeners.forEach((l) => l(e));
   const sessions = new Map<string, SessionInfo & { buffer: string; line: string; stopped: boolean }>();
   const snapshots = new Map<string, string>();
@@ -177,6 +178,28 @@ export function createMockBackend(): Backend {
     },
     async previewUpdate() {},
     async previewClose() {},
+    async githubSync(dir, owner) {
+      if (q.get("ghFail")) {
+        window.setTimeout(() => ghListeners.forEach((l) => l({ type: "error", message: "The GitHub CLI (gh) is not installed." })), 50);
+        return dir ?? "/home/mock/Downloads/github";
+      }
+      const names = ["raw-studio", "pano-studio", "pdi-device-lab-app", "modobulb", "old-notes"];
+      window.setTimeout(() => {
+        ghListeners.forEach((l) => l({ type: "listed", total: names.length }));
+        names.forEach((name, i) =>
+          window.setTimeout(() => {
+            const outcome = i === 0 ? { kind: "cloned" as const } : i === 1 ? { kind: "updated" as const } : i === 4 ? { kind: "failed" as const, message: `diverged (${owner ?? "me"})` } : { kind: "upToDate" as const };
+            ghListeners.forEach((l) => l({ type: "repo", name, index: i + 1, total: names.length, outcome }));
+            if (i === names.length - 1) ghListeners.forEach((l) => l({ type: "done", summary: { cloned: 1, updated: 1, upToDate: 2, skipped: 0, failed: 1 } }));
+          }, 120 * (i + 1)),
+        );
+      }, 50);
+      return dir ?? "/home/mock/Downloads/github";
+    },
+    async onGithubEvent(handler) {
+      ghListeners.add(handler);
+      return () => ghListeners.delete(handler);
+    },
     async onPtyEvent(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);

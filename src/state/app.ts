@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getBackend, type AppInfo, type PtyEvent, type SessionInfo, type ShellOption } from "../lib/bridge";
+import { getBackend, type AppInfo, type GithubEvent, type GithubOutcome, type GithubSummary, type PtyEvent, type SessionInfo, type ShellOption } from "../lib/bridge";
 import { extractPort, pushHistory } from "../lib/command";
 import { normalizeUserUrl, originOf } from "../lib/url";
 import { captureFrame } from "../lib/previewBus";
@@ -80,6 +80,9 @@ interface AppState {
   toasts: Toast[];
   confirmRequest: ConfirmRequest | null;
   settingsOpen: boolean;
+  github: GithubState;
+  setGithubOpen(open: boolean): void;
+  startGithubSync(): Promise<void>;
 
   init(): Promise<void>;
   update(mutator: (s: Settings) => void): void;
@@ -124,6 +127,17 @@ interface AppState {
 }
 
 /** Everything tied to one project that must survive switching to another. */
+export interface GithubState {
+  open: boolean;
+  running: boolean;
+  dir: string | null;
+  total: number;
+  done: number;
+  items: { name: string; outcome: GithubOutcome }[];
+  summary: GithubSummary | null;
+  error: string | null;
+}
+
 export interface SuspendedProject {
   tabs: TermTab[];
   activeTab: string | null;
@@ -136,6 +150,7 @@ export interface SuspendedProject {
 
 let toastCounter = 1;
 let backendEvents: (() => void) | null = null;
+let githubEvents: (() => void) | null = null;
 let saveTimer: number | null = null;
 let monitorTimer: number | null = null;
 const startWatches = new Map<string, number>();
@@ -172,6 +187,22 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   /** The server state of a session, whether its project is active or in the background. */
+  const onGithub = (e: GithubEvent) => {
+    set((s) => {
+      const g = s.github;
+      switch (e.type) {
+        case "listed":
+          return { github: { ...g, total: e.total } };
+        case "repo":
+          return { github: { ...g, total: e.total, done: e.index, items: [...g.items, { name: e.name, outcome: e.outcome }] } };
+        case "done":
+          return { github: { ...g, running: false, summary: e.summary } };
+        case "error":
+          return { github: { ...g, running: false, error: e.message } };
+      }
+    });
+  };
+
   const offerInstall = (pm: string) =>
     get().toast("error", tr("toast.needsInstall", { pm }), { label: tr("toast.install", { pm }), run: () => void get().runInShell(`${pm} install`) });
 
@@ -283,6 +314,7 @@ export const useApp = create<AppState>((set, get) => {
     toasts: [],
     confirmRequest: null,
     settingsOpen: false,
+    github: { open: false, running: false, dir: null, total: 0, done: 0, items: [], summary: null, error: null },
 
     async init() {
       if (initStarted) return;
@@ -298,6 +330,8 @@ export const useApp = create<AppState>((set, get) => {
         const n = normalizeUserUrl(url);
         if (n && /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(new URL(n).hostname)) get().setPreviewUrl(n, "manual");
       });
+      githubEvents?.();
+      githubEvents = await b.onGithubEvent(onGithub);
       backendEvents?.();
       backendEvents = await b.onPtyEvent(onPty);
 
@@ -356,6 +390,21 @@ export const useApp = create<AppState>((set, get) => {
       const r = get().confirmRequest;
       set({ confirmRequest: null });
       r?.resolve(ok);
+    },
+    setGithubOpen(open) {
+      set((s) => ({ github: { ...s.github, open } }));
+    },
+    async startGithubSync() {
+      if (get().github.running) return;
+      const { dir, owner } = get().settings.github;
+      set((s) => ({ github: { ...s.github, running: true, total: 0, done: 0, items: [], summary: null, error: null } }));
+      try {
+        const resolved = await (await backend()).githubSync(dir, owner.trim() || null);
+        set((s) => ({ github: { ...s.github, dir: resolved } }));
+        if (!dir) get().update((st) => void (st.github.dir = resolved));
+      } catch (e) {
+        set((s) => ({ github: { ...s.github, running: false, error: String(e) } }));
+      }
     },
     setSettingsOpen(open) {
       set({ settingsOpen: open });
@@ -480,7 +529,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     async chooseProject() {
       const b = await backend();
-      const dir = await b.pickDirectory("Open project folder", get().settings.projects.defaultDir ?? get().homeDir ?? undefined);
+      const dir = await b.pickDirectory("Open project folder", get().settings.projects.defaultDir ?? get().settings.github.dir ?? get().homeDir ?? undefined);
       if (dir) await get().openProject(dir);
     },
     async chooseDefaultDir() {

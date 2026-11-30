@@ -61,6 +61,11 @@ describe("per-project profiles", () => {
     expect(p.layout?.devices.count).toBe(1);
     expect(p.layout?.devices.slots[0].deviceId).not.toBe("nope");
   });
+  it("github settings default and sanitise", () => {
+    expect(defaultSettings().github).toEqual({ dir: null, owner: "" });
+    expect(normalizeSettings({ github: { dir: "/x/gh", owner: " luisnian " } }).github).toEqual({ dir: "/x/gh", owner: "luisnian" });
+    expect(normalizeSettings({ github: { owner: "bad name; rm -rf" } }).github.owner).toBe("");
+  });
   it("language defaults to auto and rejects junk", () => {
     expect(defaultSettings().language).toBe("auto");
     expect(normalizeSettings({ language: "fr" }).language).toBe("auto");

@@ -54,3 +54,7 @@ See [docs/TESTING.md](docs/TESTING.md) for the manual checklist, [docs/BUILD.md]
 ## Detección automática de proyectos
 
 Al abrir una carpeta por primera vez, la app detecta el tipo y arranca sola: **Worker de Cloudflare** (`wrangler.toml/json/jsonc` → `npx wrangler dev`, o el script del `package.json` si ya usa wrangler; puerto 8787 por defecto) o proyecto **Node** (`dev`/`start`/`serve`). Si falta `node_modules`, ofrece ejecutar `<gestor> install` en vez de fallar. La URL que imprime el servidor se abre en el visor.
+
+## Sincronizar proyectos de GitHub
+
+*Menú de proyectos → «Sincronizar proyectos de GitHub…»* clona en `~/Downloads/github` (configurable en Ajustes → GitHub) los repositorios tuyos que falten y hace `git pull --ff-only` en los que ya existen. No fusiona, sobrescribe ni borra nada: si un repo tiene cambios locales divergentes, se marca como fallido y no se toca. Excluye los archivados. Requiere `git` y la [GitHub CLI](https://cli.github.com) con sesión iniciada una vez (`gh auth login`); la app no guarda ni pide credenciales. Opcionalmente puedes indicar otro usuario u organización.
