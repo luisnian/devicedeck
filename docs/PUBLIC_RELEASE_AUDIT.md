@@ -228,3 +228,23 @@ Note: the brief forbids pushing, but the only place where macOS/Windows builds r
 | Settings migration for the rename | NOT DONE (belongs with the rename, Phase C) | — |
 
 Behaviour change to be aware of: previewing a LAN address (e.g. `http://192.168.1.20:5173`) now requires enabling external hosts in Settings.
+
+## 14. Phase B/C progress, update 2 (2026-11-30)
+
+Decisions delegated by the owner on 2026-11-30: rename to DeviceDeck; **MIT** licence (see `docs/LICENSING.md`); push of `release/device-deck-1.0` (not `main`); no signing and no Intel build for 1.0 (documented, revisit later).
+
+| Item | State | Evidence |
+|---|---|---|
+| Rename to DeviceDeck (product, identifier `dev.devicedeck.app`, crate, titles, markers, CSS vars) | DONE | `grep` finds no `PDI` outside the audit/history; tests updated |
+| Settings migrated from `dev.pdi.devicelab` on first run (old file kept) | DONE | RAN: 2 new cargo tests; real upgrade on a user machine NOT TESTED |
+| First-run notice: terminal is not a sandbox; previews are not Safari/iOS | DONE | RAN: new e2e `first run`; 43/43 e2e |
+| Logo + icon set (png/ico/icns) | DONE (first version) | `branding/logo.svg`; generated with `tauri icon`; looks checked on the 1024 PNG only, not in a Dock/taskbar |
+| LICENSE (MIT), `license` fields | DONE | files; dependency licences summarised in `docs/LICENSING.md` (metadata check, not legal review) |
+| CI: quality job (fmt, clippy `-D warnings`, cargo test, tsc, vitest, Playwright, `npm audit --omit=dev`) + Windows/macOS test+build+artifact | DONE | RAN on GitHub: run `46514266073` — ubuntu **success**, Windows **success** (tests + `tauri build` + artifact, 5.2 MB). macOS job could not get a hosted arm64 runner ("capacity constraints", cancelled twice); the macOS job of the previous run `46508409465` (same sources, before two test-only fixes) **succeeded**. |
+| Bugs found by CI and fixed | DONE | PATH-duplicate test assumption (Linux); `libc` used by PTY tests on Windows (all `/bin/sh` PTY tests are now unix-only, so **Windows PTY behaviour has no automated test**); flaky Fit-label e2e |
+| Actions pinned to commit SHAs | NOT DONE | no access to third-party repos from this environment to resolve SHAs; still major tags (P2 supply-chain) |
+| Intel macOS / universal build | NOT DONE (decision: not for 1.0) | — |
+| Signing / notarization | NOT DONE (decision: no) — installers will trigger Gatekeeper / SmartScreen | — |
+| Installers installed and launched on real macOS/Windows | NOT TESTED | needs the owner's machines |
+
+Still open from §11: public docs (README rewrite, `README.es.md`, `SECURITY.md`, `docs/SECURITY.md`, `docs/PRIVACY.md`, `docs/DEVICE_SIMULATION.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, issue templates), device registry audit, real screenshots, `cargo deny`/gitleaks in CI, responsive test mode, visual regression foundation, proxy token / size limits, Windows PTY manual test.
