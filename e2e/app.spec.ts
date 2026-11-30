@@ -192,9 +192,16 @@ test.describe("layout & persistence", () => {
 
 test("toolbar Fit label matches the frame scale", async ({ page }) => {
   await open(page);
-  const label = await page.getByTestId("zoom-value-0").innerText();
-  const caption = await page.getByTestId("caption-dims-0").innerText();
-  expect(label.match(/(\d+)%/)![1]).toBe(caption.match(/(\d+)%\s*$/)![1]);
+  // Fit is computed after layout settles; wait for both numbers to agree instead of reading once.
+  const pct = async () => {
+    const label = await page.getByTestId("zoom-value-0").innerText();
+    const caption = await page.getByTestId("caption-dims-0").innerText();
+    return [label.match(/(\d+)%/)?.[1], caption.match(/(\d+)%\s*$/)?.[1]];
+  };
+  await expect.poll(async () => {
+    const [a, b] = await pct();
+    return a !== undefined && a === b;
+  }).toBe(true);
 });
 
 test.describe("project profiles", () => {
