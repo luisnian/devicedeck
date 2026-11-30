@@ -86,12 +86,66 @@ impl Target {
     }
 }
 
-fn is_private_v4(ip: Ipv4Addr) -> bool {
-    ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified()
+/// Where a hostname points, as far as can be told without resolving it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostClass {
+    /// This machine (`localhost`, `127.0.0.0/8`, `::1`, unspecified).
+    Loopback,
+    /// Private network: RFC 1918, CGNAT, IPv6 unique-local.
+    Lan,
+    /// Link-local (`169.254.0.0/16`, `fe80::/10`): includes cloud metadata
+    /// services. Never reachable through the proxy.
+    LinkLocal,
+    /// Anything else, including every name other than `localhost`.
+    Public,
 }
 
-/// Validate a preview target URL. Only loopback / private-network hosts are
-/// accepted unless `allow_external` is set.
+fn classify_v4(ip: Ipv4Addr) -> HostClass {
+    let o = ip.octets();
+    if ip.is_loopback() || ip.is_unspecified() {
+        HostClass::Loopback
+    } else if ip.is_link_local() {
+        HostClass::LinkLocal
+    } else if ip.is_private() || (o[0] == 100 && (64..128).contains(&o[1])) {
+        HostClass::Lan
+    } else {
+        HostClass::Public
+    }
+}
+
+pub fn classify_host(host: &str) -> HostClass {
+    let host = host.trim_matches(|c| c == '[' || c == ']');
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(v4)) => classify_v4(v4),
+        Ok(IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
+            Some(v4) => classify_v4(v4),
+            None => {
+                let seg = v6.segments()[0];
+                if v6.is_loopback() || v6.is_unspecified() {
+                    HostClass::Loopback
+                } else if seg & 0xffc0 == 0xfe80 {
+                    HostClass::LinkLocal
+                } else if seg & 0xfe00 == 0xfc00 {
+                    HostClass::Lan
+                } else {
+                    HostClass::Public
+                }
+            }
+        },
+        Err(_) => {
+            let h = host.to_ascii_lowercase();
+            if h == "localhost" || h.ends_with(".localhost") {
+                HostClass::Loopback
+            } else {
+                HostClass::Public
+            }
+        }
+    }
+}
+
+/// Validate a preview target URL. Only loopback hosts are accepted by default;
+/// private-network and public hosts need `allow_external`; link-local
+/// addresses (cloud metadata) are always refused.
 pub fn validate_target(url: &str, allow_external: bool) -> Result<(Target, String), String> {
     let u = url::Url::parse(url.trim()).map_err(|_| format!("`{url}` is not a valid URL"))?;
     let tls = match u.scheme() {
@@ -104,13 +158,15 @@ pub fn validate_target(url: &str, allow_external: bool) -> Result<(Target, Strin
         .ok_or("the URL has no host")?
         .trim_matches(|c| c == '[' || c == ']')
         .to_string();
-    let local = match host.parse::<IpAddr>() {
-        Ok(IpAddr::V4(v4)) => is_private_v4(v4),
-        Ok(IpAddr::V6(v6)) => v6.is_loopback() || v6.is_unspecified(),
-        Err(_) => host == "localhost" || host.ends_with(".localhost"),
-    };
-    if !local && !allow_external {
-        return Err(format!("`{host}` is not a local address. Enable external hosts in Settings to preview it (this sends traffic off your machine)."));
+    let class = classify_host(&host);
+    if class == HostClass::LinkLocal {
+        return Err(format!(
+            "`{host}` is a link-local address and can never be previewed."
+        ));
+    }
+    let local = matches!(class, HostClass::Loopback | HostClass::Lan);
+    if class != HostClass::Loopback && !allow_external {
+        return Err(format!("`{host}` is not on this machine. Enable external hosts in Settings to preview it (this reaches your network or the internet)."));
     }
     let host = match host.parse::<IpAddr>() {
         Ok(ip) if ip.is_unspecified() => "127.0.0.1".to_string(),
@@ -359,10 +415,33 @@ async fn handle(
     if path == "/__pdi__/health" {
         return Ok(Response::new(full("ok")));
     }
+    if !host_allowed(&state, &req) {
+        let mut r = Response::new(full("misdirected request"));
+        *r.status_mut() = StatusCode::MISDIRECTED_REQUEST;
+        return Ok(r);
+    }
     match forward(&state, req).await {
         Ok(r) => Ok(r),
         Err(msg) => Ok(error_page(&state.target, StatusCode::BAD_GATEWAY, &msg)),
     }
+}
+
+/// Only requests addressed to the proxy's own loopback origin are served. This
+/// stops a web page that rebinds a hostname to 127.0.0.1 from reading the
+/// previewed server through the proxy (the browser would send its own Host).
+fn host_allowed(state: &ProxyState, req: &Request<Incoming>) -> bool {
+    let port = state.port.load(Ordering::Relaxed);
+    let Some(h) = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    let h = h.to_ascii_lowercase();
+    h == format!("127.0.0.1:{port}")
+        || h == format!("localhost:{port}")
+        || h == format!("[::1]:{port}")
 }
 
 // ───────────────────────── upstream connection ─────────────────────────
@@ -777,6 +856,51 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
+    fn host_classes() {
+        use HostClass::*;
+        for (h, c) in [
+            ("localhost", Loopback),
+            ("a.localhost", Loopback),
+            ("LOCALHOST", Loopback),
+            ("127.0.0.1", Loopback),
+            ("127.9.9.9", Loopback),
+            ("0.0.0.0", Loopback),
+            ("[::1]", Loopback),
+            ("::", Loopback),
+            ("10.0.0.5", Lan),
+            ("172.16.0.1", Lan),
+            ("172.32.0.1", Public),
+            ("192.168.1.1", Lan),
+            ("100.64.0.1", Lan),
+            ("fd12::1", Lan),
+            ("169.254.169.254", LinkLocal),
+            ("fe80::1", LinkLocal),
+            ("::ffff:169.254.169.254", LinkLocal),
+            ("::ffff:127.0.0.1", Loopback),
+            ("::ffff:10.1.1.1", Lan),
+            ("8.8.8.8", Public),
+            ("example.com", Public),
+            ("localhost.example.com", Public),
+        ] {
+            assert_eq!(classify_host(h), c, "{h}");
+        }
+    }
+
+    #[test]
+    fn link_local_is_refused_even_when_external_hosts_are_enabled() {
+        for u in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[fe80::1]:80/",
+            "http://[::ffff:169.254.169.254]/",
+        ] {
+            assert!(validate_target(u, true).is_err(), "{u}");
+            assert!(validate_target(u, false).is_err(), "{u}");
+        }
+        assert!(validate_target("https://example.com/", false).is_err());
+        assert!(validate_target("https://example.com/", true).is_ok());
+    }
+
+    #[test]
     fn target_validation() {
         let (t, p) = validate_target("http://localhost:5173/app?x=1", false).unwrap();
         assert_eq!(
@@ -785,7 +909,9 @@ mod tests {
         );
         assert!(validate_target("http://127.0.0.1:3000", false).is_ok());
         assert!(validate_target("http://[::1]:3000/", false).is_ok());
-        assert!(validate_target("http://192.168.1.4:3000/", false).is_ok());
+        // private networks need the external-hosts opt-in
+        assert!(validate_target("http://192.168.1.4:3000/", false).is_err());
+        assert!(validate_target("http://192.168.1.4:3000/", true).is_ok());
         assert!(validate_target("http://app.localhost:3000/", false).is_ok());
         assert_eq!(
             validate_target("http://0.0.0.0:8000/", false)
@@ -922,7 +1048,8 @@ mod tests {
     async fn get(port: u16, path: &str) -> (String, Vec<u8>) {
         let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
         s.write_all(
-            format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").as_bytes(),
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
         )
         .await
         .unwrap();
@@ -1135,7 +1262,7 @@ mod tests {
         .unwrap();
         let mut s = TcpStream::connect(("127.0.0.1", proxy.port)).await.unwrap();
         s.write_all(
-            b"GET /?token=1 HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: vite-hmr\r\n\r\n",
+            format!("GET /?token=1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: vite-hmr\r\n\r\n", proxy.port).as_bytes(),
         )
         .await
         .unwrap();
@@ -1153,6 +1280,44 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(&buf[..n], b"hmr-ping");
+    }
+
+    #[tokio::test]
+    async fn requests_for_another_host_are_refused() {
+        let (up, seen) = spawn_upstream(|_| http_response("200 OK", &[], b"secret")).await;
+        let proxy = start(
+            Target {
+                host: "127.0.0.1".into(),
+                port: up,
+                tls: false,
+                local: true,
+            },
+            PreviewConfig::default(),
+        )
+        .await
+        .unwrap();
+        for host in ["evil.example.com", "evil.example.com:80", "127.0.0.1", ""] {
+            let mut s = TcpStream::connect(("127.0.0.1", proxy.port)).await.unwrap();
+            s.write_all(
+                format!("GET /x HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes(),
+            )
+            .await
+            .unwrap();
+            let mut out = Vec::new();
+            s.read_to_end(&mut out).await.unwrap();
+            let text = String::from_utf8_lossy(&out).to_string();
+            assert!(text.starts_with("HTTP/1.1 421"), "{host}: {text}");
+            assert!(!text.contains("secret"));
+        }
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "upstream must not be contacted"
+        );
+        // and the correct host still works
+        let (head, body) = get(proxy.port, "/x").await;
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert_eq!(body, b"secret");
+        let _ = proxy;
     }
 
     #[tokio::test]

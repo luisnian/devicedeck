@@ -93,7 +93,7 @@ export const es: Record<Key, string> = {
   "settings.proxyBody": "simulación de área segura, emulación táctil, User-Agent por dispositivo, capturas y estado de navegación. Por defecto, servidores locales http/https (acepta certificados autofirmados); nunca desactiva la seguridad web.",
   "settings.directTitle": "Directo",
   "settings.directBody": "carga la URL tal cual, sin proxy. Sin área segura, táctil, UA, ubicación simulada ni capturas.",
-  "settings.external": "Permitir previsualizar hosts públicos como https://pdi.luisnietofoto.com a través del proxy (el tráfico sale de este equipo)",
+  "settings.external": "Permitir previsualizar equipos de la red local y hosts públicos (p. ej. https://example.com) a través del proxy; el tráfico sale de este equipo",
   "settings.folders": "Carpetas",
   "settings.defaultDirEmpty": "Carpeta de trabajo predeterminada: carpeta personal",
   "settings.choose": "Elegir…",

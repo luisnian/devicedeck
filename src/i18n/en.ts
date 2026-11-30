@@ -97,7 +97,7 @@ export const en = {
   "settings.proxyBody": "safe-area simulation, touch emulation, per-device User-Agent, screenshots and navigation state. Local http/https dev servers by default (self-signed certificates accepted); never disables web security.",
   "settings.directTitle": "Direct",
   "settings.directBody": "loads the URL as-is, with no proxy. No safe-area, touch, UA, simulated location or screenshots.",
-  "settings.external": "Allow previewing public hosts such as https://pdi.luisnietofoto.com through the proxy (traffic leaves this computer)",
+  "settings.external": "Allow previewing local-network and public hosts (e.g. https://example.com) through the proxy; traffic leaves this computer",
   "settings.folders": "Folders",
   "settings.defaultDirEmpty": "Default working directory: home folder",
   "settings.choose": "Choose…",

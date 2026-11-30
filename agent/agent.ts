@@ -51,9 +51,17 @@ const MARK = "__pdi";
     ...(window.__PDI_CONFIG__ ?? {}),
   };
 
+  // The host app is the only legitimate receiver. Pin messages to its origin
+  // when the browser tells us what it is (Chromium, WebKit); fall back to "*"
+  // elsewhere (Firefox has no ancestorOrigins).
+  const hostOrigin = (() => {
+    const o = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins?.[0];
+    return o && o !== "null" ? o : null;
+  })();
+
   const post = (msg: Record<string, unknown>) => {
     try {
-      window.parent.postMessage({ [MARK]: 1, ...msg }, "*");
+      window.parent.postMessage({ [MARK]: 1, ...msg }, hostOrigin ?? "*");
     } catch {
       /* parent gone */
     }
@@ -324,6 +332,7 @@ const MARK = "__pdi";
   // ── commands from the host ─────────────────────────────────────────
   window.addEventListener("message", (e: MessageEvent) => {
     if (e.source !== window.parent) return;
+    if (hostOrigin && e.origin !== hostOrigin) return;
     const m = e.data as { [MARK]?: number; type?: string; [k: string]: unknown } | null;
     if (!m || m[MARK] !== 1) return;
     switch (m.type) {
