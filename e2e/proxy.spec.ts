@@ -88,6 +88,14 @@ test("screenshot saves a PNG named after the device, one per device in compariso
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __PDI_SHOTS__: unknown[] }).__PDI_SHOTS__.length)), { timeout: 20000 }).toBe(3);
 });
 
+test("the screen clips the page to the device's rounded corners (clip-path, WebKit ignores overflow+radius on iframes)", async ({ page }) => {
+  await open(page);
+  const clip = await page.getByTestId("device-screen").evaluate((el) => getComputedStyle(el).clipPath);
+  expect(clip).toMatch(/inset\(.*round/);
+  const radius = await page.getByTestId("device-screen").evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+  expect(radius).toBeGreaterThan(20);
+});
+
 test("MacBook Pro 16: 1728×1117 viewport, macOS UA, no touch, rotation disabled", async ({ page }) => {
   await open(page);
   await page.getByTestId("device-select-0").click();

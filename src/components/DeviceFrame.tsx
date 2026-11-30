@@ -64,7 +64,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
 
         <div
           className="df-screen"
-          style={{ left: P + screen.x, top: P + screen.y, width: screen.w, height: screen.h, borderRadius: layout.screenRadius }}
+          style={{ left: P + screen.x, top: P + screen.y, width: screen.w, height: screen.h, borderRadius: layout.screenRadius, clipPath: `inset(0 round ${layout.screenRadius}px)` }}
           data-testid="device-screen"
         >
           <div className="df-content">{children}</div>

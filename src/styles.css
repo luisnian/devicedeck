@@ -192,7 +192,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .df-button { position: absolute; border-radius: 2px; box-shadow: 0 0 0 .5px rgba(0,0,0,.4); }
 .df-button-camera-control { border-radius: 3px; opacity: .85; }
 .df-screen { position: absolute; overflow: hidden; background: #000; isolation: isolate; }
-.df-content { position: absolute; inset: 0; background: #fff; }
+.df-content { position: absolute; inset: 0; background: #fff; border-radius: inherit; overflow: hidden; }
 .df-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .df-statusbar { position: absolute; z-index: 6; pointer-events: none; color: #fff; mix-blend-mode: difference; font-weight: 600; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
 .df-time { position: absolute; }
