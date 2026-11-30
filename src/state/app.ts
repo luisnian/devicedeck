@@ -453,6 +453,13 @@ export const useApp = create<AppState>((set, get) => {
       if (!cwd) return s.toast("error", "Open a project folder first.");
       const b = await backend();
 
+      if (/^(npm|pnpm|yarn|bun)\b/.test(command)) {
+        const d = await b.projectDescribe(cwd).catch(() => null);
+        if (d && !d.hasPackageJson) {
+          return s.toast("error", `No package.json in ${cwd}. If the app lives in a subfolder, open that folder instead.`);
+        }
+      }
+
       const port = extractPort(command);
       if (port && (await b.portInUse(port))) {
         const ok = await s.confirm({

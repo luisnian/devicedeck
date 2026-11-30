@@ -26,7 +26,7 @@ function ProjectMenu() {
             {active?.name ?? "Open a project…"}
           </span>
           <span className="project-path" data-testid="project-path">
-            {active ? home(active.path, homeDir) : settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : "No folder selected"}
+            <bdi>{active ? home(active.path, homeDir) : settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : "No folder selected"}</bdi>
           </span>
         </span>
         <IconChevron size={12} />
