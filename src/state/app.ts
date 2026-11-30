@@ -172,6 +172,9 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   /** The server state of a session, whether its project is active or in the background. */
+  const offerInstall = (pm: string) =>
+    get().toast("error", tr("toast.needsInstall", { pm }), { label: tr("toast.install", { pm }), run: () => void get().runInShell(`${pm} install`) });
+
   const serverOf = (sessionId: string): ServerState | null => {
     const s = get();
     if (s.server.sessionId === sessionId) return s.server;
@@ -444,7 +447,12 @@ export const useApp = create<AppState>((set, get) => {
       } catch (e) {
         get().toast("error", tr("toast.shellFailed", { error: String(e) }));
       }
-      if (project.autoStart) void get().startServer();
+      const first = !known;
+      if (first && dir.kind !== "unknown" && project.command) {
+        get().toast("info", tr(dir.kind === "worker" ? "toast.detectedWorker" : "toast.detectedNode", { command: project.command }));
+        if (dir.needsInstall) offerInstall(dir.packageManager ?? "npm");
+        else void get().startServer();
+      } else if (project.autoStart) void get().startServer();
     },
     setAutoStart(on) {
       get().update((st) => {
@@ -568,11 +576,12 @@ export const useApp = create<AppState>((set, get) => {
       if (!cwd) return s.toast("error", tr("toast.noProject"));
       const b = await backend();
 
-      if (/^(npm|pnpm|yarn|bun)\b/.test(command)) {
+      if (/^(npm|pnpm|yarn|bun|npx|bunx)\b/.test(command) || /\bwrangler\b/.test(command)) {
         const d = await b.projectDescribe(cwd).catch(() => null);
-        if (d && !d.hasPackageJson) {
+        if (d && !d.hasPackageJson && !/^(npx|bunx)\b/.test(command)) {
           return s.toast("error", tr("toast.noPackage", { cwd }));
         }
+        if (d?.needsInstall) return offerInstall(d.packageManager ?? "npm");
       }
 
       const port = extractPort(command);

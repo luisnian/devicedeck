@@ -7,6 +7,8 @@ export function extractPort(command: string): number | null {
     /\$env:PORT\s*=\s*['"]?(\d{2,5})/i,
     /set\s+PORT=(\d{2,5})/i,
   ];
+  // wrangler dev listens on 8787 unless told otherwise.
+  const wranglerDefault = /\bwrangler\s+dev\b/.test(command) ? 8787 : null;
   for (const re of patterns) {
     const m = command.match(re);
     if (m) {
@@ -14,7 +16,7 @@ export function extractPort(command: string): number | null {
       if (n >= 1 && n <= 65535) return n;
     }
   }
-  return null;
+  return wranglerDefault;
 }
 
 /** Most-recent-first history without duplicates, capped. */

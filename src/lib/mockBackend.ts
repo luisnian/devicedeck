@@ -148,7 +148,8 @@ export function createMockBackend(): Backend {
     async projectDescribe(path) {
       if (path.includes("missing")) throw new Error(`cannot open \`${path}\`: No such file or directory`);
       const name = path.split("/").filter(Boolean).pop() ?? path;
-      return { path, name, hasPackageJson: true, packageManager: "npm", suggestedCommand: "npm run dev" };
+      if (path.includes("worker")) return { path, name, hasPackageJson: true, packageManager: "npm", suggestedCommand: "npx wrangler dev", kind: "worker", needsInstall: path.includes("noinstall") };
+      return { path, name, hasPackageJson: true, packageManager: "npm", suggestedCommand: "npm run dev", kind: path.includes("node-app") ? "node" : "unknown", needsInstall: false };
     },
     async homeDir() {
       return "/home/mock";

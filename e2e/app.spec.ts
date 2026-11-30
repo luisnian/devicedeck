@@ -319,3 +319,31 @@ test.describe("language", () => {
     await ctx.close();
   });
 });
+
+test.describe("project detection", () => {
+  test("a Cloudflare Worker folder is detected and opened in the viewer by itself", async ({ page }) => {
+    await open(page, "&pickDir=/work/modobulb-worker");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("open-folder").click();
+    await expect(page.getByTestId("server-command")).toHaveValue("npx wrangler dev");
+    await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
+    await expect(page.getByTestId("toast").first()).toContainText("Cloudflare Worker");
+    await expect(page.getByTestId("preview-iframe-slot-0")).toBeVisible();
+  });
+
+  test("a plain Node project is detected too", async ({ page }) => {
+    await open(page, "&pickDir=/work/node-app");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("open-folder").click();
+    await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
+    await expect(page.getByTestId("toast").filter({ hasText: "Node project" })).toBeVisible();
+  });
+
+  test("missing node_modules offers an install instead of failing", async ({ page }) => {
+    await open(page, "&pickDir=/work/worker-noinstall");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("open-folder").click();
+    await expect(page.getByTestId("toast").filter({ hasText: "node_modules" })).toBeVisible();
+    await expect(status(page)).toHaveAttribute("data-status", "idle");
+  });
+});

@@ -43,6 +43,8 @@ describe("command helpers", () => {
     expect(extractPort("$env:PORT=9000; npm run dev")).toBe(9000);
     expect(extractPort("npm run dev")).toBeNull();
     expect(extractPort("npm run dev --port 99999")).toBeNull();
+    expect(extractPort("npx wrangler dev")).toBe(8787);
+    expect(extractPort("npx wrangler dev --port 9000")).toBe(9000);
   });
 
   it("keeps a deduplicated, most-recent-first history", () => {

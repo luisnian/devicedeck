@@ -41,6 +41,8 @@ export interface DirInfo {
   hasPackageJson: boolean;
   packageManager: string | null;
   suggestedCommand: string | null;
+  kind: "worker" | "node" | "unknown";
+  needsInstall: boolean;
 }
 
 export interface PreviewConfig {

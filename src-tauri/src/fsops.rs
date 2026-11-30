@@ -18,6 +18,10 @@ pub struct DirInfo {
     pub has_package_json: bool,
     pub package_manager: Option<String>,
     pub suggested_command: Option<String>,
+    /// "worker" (Cloudflare, wrangler), "node", or "unknown".
+    pub kind: String,
+    /// package.json exists but dependencies are not installed.
+    pub needs_install: bool,
 }
 
 /// Check that `path` is a directory and describe it (never reads file contents
@@ -43,14 +47,45 @@ pub fn describe_project_dir(path: &str) -> Result<DirInfo, String> {
     } else {
         None
     };
-    let suggested = if has_pkg { suggest_script(&pkg, pm.unwrap_or("npm")) } else { None };
+    let is_worker = ["wrangler.toml", "wrangler.json", "wrangler.jsonc"].iter().any(|f| canon.join(f).is_file());
+    let pm_name = pm.unwrap_or("npm");
+    let script = if has_pkg { suggest_script(&pkg, pm_name) } else { None };
+    let suggested = if is_worker {
+        // Prefer the project's own script when it already runs wrangler.
+        match script {
+            Some(s) if script_mentions_wrangler(&pkg) => Some(s),
+            _ => Some(wrangler_command(pm_name)),
+        }
+    } else {
+        script
+    };
+    let kind = if is_worker { "worker" } else if has_pkg { "node" } else { "unknown" };
     Ok(DirInfo {
+        kind: kind.into(),
+        needs_install: has_pkg && !canon.join("node_modules").is_dir(),
         path: canon.to_string_lossy().into_owned(),
         name,
         has_package_json: has_pkg,
         package_manager: pm.map(String::from),
         suggested_command: suggested,
     })
+}
+
+fn wrangler_command(pm: &str) -> String {
+    match pm {
+        "pnpm" => "pnpm exec wrangler dev",
+        "yarn" => "yarn wrangler dev",
+        "bun" => "bunx wrangler dev",
+        _ => "npx wrangler dev",
+    }
+    .to_string()
+}
+
+fn script_mentions_wrangler(pkg: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(pkg) else { return false };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { return false };
+    let Some(scripts) = v.get("scripts").and_then(|s| s.as_object()) else { return false };
+    ["dev", "start", "serve"].iter().find_map(|k| scripts.get(*k)).and_then(|s| s.as_str()).map_or(false, |s| s.contains("wrangler"))
 }
 
 fn suggest_script(pkg: &Path, pm: &str) -> Option<String> {
@@ -167,6 +202,30 @@ mod tests {
         let info = describe_project_dir(e.path().to_str().unwrap()).unwrap();
         assert!(!info.has_package_json && info.suggested_command.is_none());
         assert!(describe_project_dir("/no/such/place").is_err());
+    }
+
+    #[test]
+    fn detects_cloudflare_workers() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("wrangler.jsonc"), "{}").unwrap();
+        let info = describe_project_dir(d.path().to_str().unwrap()).unwrap();
+        assert_eq!(info.kind, "worker");
+        assert_eq!(info.suggested_command.as_deref(), Some("npx wrangler dev"));
+        assert!(!info.needs_install);
+
+        // package.json without a wrangler script, pnpm project with no node_modules
+        fs::write(d.path().join("package.json"), r#"{"scripts":{"dev":"vite"}}"#).unwrap();
+        fs::write(d.path().join("pnpm-lock.yaml"), "").unwrap();
+        let info = describe_project_dir(d.path().to_str().unwrap()).unwrap();
+        assert_eq!(info.suggested_command.as_deref(), Some("pnpm exec wrangler dev"));
+        assert!(info.needs_install);
+
+        // its own script wins when it already runs wrangler
+        fs::write(d.path().join("package.json"), r#"{"scripts":{"dev":"wrangler dev --port 9000"}}"#).unwrap();
+        fs::create_dir(d.path().join("node_modules")).unwrap();
+        let info = describe_project_dir(d.path().to_str().unwrap()).unwrap();
+        assert_eq!(info.suggested_command.as_deref(), Some("pnpm run dev"));
+        assert!(!info.needs_install);
     }
 
     #[test]
