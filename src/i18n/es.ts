@@ -119,7 +119,7 @@ export const es: Record<Key, string> = {
   "github.failed": "falló",
   "github.summary": "Clonados {cloned} · actualizados {updated} · al día {upToDate} · omitidos {skipped} · fallidos {failed}",
   "github.show": "Mostrar carpeta",
-  "github.dirEmpty": "Carpeta de GitHub: ~/Downloads/github",
+  "github.dirEmpty": "Carpeta de GitHub: {dir}",
   "github.chooseDir": "Carpeta para tus proyectos de GitHub",
   "github.owner": "Usuario u organización de GitHub (vacío = la cuenta con la que iniciaste sesión en gh)",
 

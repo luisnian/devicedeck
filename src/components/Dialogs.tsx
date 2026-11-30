@@ -62,6 +62,7 @@ export function GithubDialog() {
   const settings = useApp((s) => s.settings);
   const setOpen = useApp((s) => s.setGithubOpen);
   const start = useApp((s) => s.startGithubSync);
+  const os = useApp((s) => s.info?.os);
   const t = useT();
   useEffect(() => {
     if (!g.open) return;
@@ -70,7 +71,7 @@ export function GithubDialog() {
     return () => window.removeEventListener("keydown", k);
   }, [g.open, g.running, setOpen]);
   if (!g.open) return null;
-  const shownDir = g.dir ?? settings.github.dir ?? "~/Downloads/github";
+  const shownDir = g.dir ?? settings.github.dir ?? (os === "windows" ? "~\\github" : "~/Downloads/github");
   const pct = g.total ? Math.round((g.done / g.total) * 100) : 0;
   const label = (o: GithubOutcome) => {
     if ("message" in o) return `${t(o.kind === "skipped" ? "github.skipped" : "github.failed")}: ${o.message}`;
@@ -137,6 +138,7 @@ export function SettingsDialog() {
   const info = useApp((s) => s.info);
   const update = useApp((s) => s.update);
   const t = useT();
+  const os = useApp((s) => s.info?.os);
   const { chooseDefaultDir } = useApp.getState();
 
   useEffect(() => {
@@ -268,7 +270,7 @@ export function SettingsDialog() {
         <section>
           <h3>GitHub</h3>
           <div className="field-row">
-            <span className="grow mono small">{settings.github.dir ?? t("github.dirEmpty")}</span>
+            <span className="grow mono small">{settings.github.dir ?? t("github.dirEmpty", { dir: os === "windows" ? "~\\github" : "~/Downloads/github" })}</span>
             <button
               className="btn btn-small"
               onClick={() =>

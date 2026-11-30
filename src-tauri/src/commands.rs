@@ -201,14 +201,14 @@ enum GithubEvent {
 }
 
 /// Clone or fast-forward every repository of `owner` (default: the signed-in user)
-/// into `dir` (default: `~/Downloads/github`). Returns the resolved folder at once;
+/// into `dir` (default: `~\\github` on Windows, `~/Downloads/github` elsewhere). Returns the resolved folder at once;
 /// progress arrives as `pdi://github` events.
 #[tauri::command]
 pub fn github_sync(app: tauri::AppHandle, dir: Option<String>, owner: Option<String>) -> Result<String, String> {
     use tauri::Emitter;
     let target = match dir.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         Some(d) => shell::expand_home(d),
-        None => shell::home_dir().ok_or("cannot find the home folder")?.join("Downloads").join("github"),
+        None => crate::github::default_dir(shell::home_dir().ok_or("cannot find the home folder")?),
     };
     std::fs::create_dir_all(&target).map_err(|e| format!("cannot create {}: {e}", target.display()))?;
     if GITHUB_RUNNING.swap(true, Ordering::SeqCst) {

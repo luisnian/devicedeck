@@ -124,7 +124,7 @@ export const en = {
   "github.failed": "failed",
   "github.summary": "Cloned {cloned} · updated {updated} · up to date {upToDate} · skipped {skipped} · failed {failed}",
   "github.show": "Show folder",
-  "github.dirEmpty": "GitHub folder: ~/Downloads/github",
+  "github.dirEmpty": "GitHub folder: {dir}",
   "github.chooseDir": "Folder for your GitHub projects",
   "github.owner": "GitHub user or organisation (empty = the account signed in with gh)",
 

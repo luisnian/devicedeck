@@ -87,6 +87,16 @@ fn run(mut c: Command) -> Result<Output, String> {
     c.output().map_err(|e| e.to_string())
 }
 
+/// Default destination: `<home>\github` on Windows (the user-profile folder, e.g.
+/// `C:\Users\Luis Nieto Andia\github`), `<home>/Downloads/github` elsewhere.
+pub fn default_dir(home: PathBuf) -> PathBuf {
+    if cfg!(windows) {
+        home.join("github")
+    } else {
+        home.join("Downloads").join("github")
+    }
+}
+
 /// A repository name that is safe as a single folder name.
 pub fn safe_name(name: &str) -> bool {
     !name.is_empty()
@@ -224,6 +234,16 @@ mod tests {
         assert_eq!(r.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "b"]);
         assert!(parse_repo_list("not json").is_err());
         assert!(parse_repo_list("{}").is_err());
+    }
+
+    #[test]
+    fn default_folder_depends_on_the_platform() {
+        let d = default_dir(PathBuf::from("home"));
+        if cfg!(windows) {
+            assert_eq!(d, PathBuf::from("home").join("github"));
+        } else {
+            assert_eq!(d, PathBuf::from("home").join("Downloads").join("github"));
+        }
     }
 
     #[test]
