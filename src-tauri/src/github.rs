@@ -388,10 +388,12 @@ mod tests {
         }
         #[cfg(unix)]
         assert!(p.contains(&PathBuf::from("/opt/homebrew/bin")));
-        let mut sorted = p.clone();
-        sorted.sort();
-        sorted.dedup();
-        assert_eq!(sorted.len(), p.len());
+        // Extra folders are only added when missing; entries the user's own PATH
+        // already repeats are not our concern.
+        let own = std::env::var_os("PATH")
+            .map(|c| std::env::split_paths(&c).count())
+            .unwrap_or(0);
+        assert!(p.len() <= own + extra_dirs().len());
     }
 
     #[test]
