@@ -37,4 +37,5 @@ export const IconLayout2 = icon(<><rect x="1.8" y="2.5" width="5.4" height="11" 
 export const IconLayout3 = icon(<><rect x="1.5" y="3" width="3.8" height="10" rx="1" /><rect x="6.1" y="3" width="3.8" height="10" rx="1" /><rect x="10.7" y="3" width="3.8" height="10" rx="1" /></>);
 export const IconPhone = icon(<><rect x="4.5" y="1.8" width="7" height="12.4" rx="1.8" /><path d="M7 3.6h2" /></>);
 export const IconTablet = icon(<><rect x="2.5" y="2" width="11" height="12" rx="1.6" /><circle cx="8" cy="3.6" r=".4" fill="currentColor" /></>);
+export const IconLaptop = icon(<><rect x="3" y="3" width="10" height="7.2" rx="1" /><path d="M1.6 12.2h12.8" /></>);
 export const IconTerminal = icon(<><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2" /><path d="M4.6 6.2l2 1.8-2 1.8M8 10h3" /></>);

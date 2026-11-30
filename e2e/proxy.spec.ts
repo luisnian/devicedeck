@@ -87,3 +87,18 @@ test("screenshot saves a PNG named after the device, one per device in compariso
   await page.getByTestId("screenshot").click();
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __PDI_SHOTS__: unknown[] }).__PDI_SHOTS__.length)), { timeout: 20000 }).toBe(3);
 });
+
+test("MacBook Pro 16: 1728×1117 viewport, macOS UA, no touch, rotation disabled", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("device-select-0").click();
+  await page.getByTestId("device-option-macbook-pro-16").click();
+  await expect(page.getByTestId("caption-name-0")).toHaveText("MacBook Pro 16-inch");
+  await expect(page.getByTestId("orientation-0")).toBeDisabled();
+  await expect(page.getByTestId("laptop-base")).toBeVisible();
+  await expect.poll(async () => (await info(page)).w).toBe(1728);
+  const i = await info(page);
+  expect(i.h).toBe(1117);
+  expect(i.tp).toBe(0);
+  expect(i.ua).toMatch(/Macintosh/);
+  await page.screenshot({ path: "test-results/mac.png" });
+});

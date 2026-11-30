@@ -37,6 +37,7 @@ import {
   IconRotate,
   IconShield,
   IconStatusBar,
+  IconLaptop,
   IconTablet,
   IconTouch,
 } from "./Icons";
@@ -73,15 +74,15 @@ function DevicePicker({ index }: { index: number }) {
   return (
     <div className="popover-host" ref={ref}>
       <button className="btn btn-select" onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} data-testid={`device-select-${index}`}>
-        {profile.family === "iphone" ? <IconPhone /> : <IconTablet />}
+        {profile.family === "iphone" ? <IconPhone /> : profile.family === "mac" ? <IconLaptop /> : <IconTablet />}
         <span className="btn-label">{profile.name}</span>
         <IconChevron size={12} />
       </button>
       {open && (
         <div className="popover device-menu" role="listbox">
-          {(["iphone", "ipad"] as const).map((fam) => (
+          {(["iphone", "ipad", "mac"] as const).map((fam) => (
             <div key={fam}>
-              <div className="menu-heading">{fam === "iphone" ? "iPhone" : "iPad"}</div>
+              <div className="menu-heading">{fam === "iphone" ? "iPhone" : fam === "ipad" ? "iPad" : "Mac"}</div>
               {groups[fam].map((d) => (
                 <button
                   key={d.id}
@@ -196,14 +197,16 @@ function ZoomControl({ index, scale }: { index: number; scale: number }) {
 
 function SlotControls({ index, scale }: { index: number; scale: number }) {
   const orientation = useApp((s) => s.settings.devices.slots[index].orientation);
+  const fixed = useApp((s) => !!s.slotProfile(index).fixedOrientation);
   const update = useApp((s) => s.update);
   return (
     <div className="slot-controls">
       <DevicePicker index={index} />
       <button
         className="btn btn-icon"
-        aria-label={`Orientation: ${orientation}. Click to rotate`}
-        title={`Rotate (${orientation})`}
+        disabled={fixed}
+        aria-label={fixed ? "Laptops have a fixed orientation" : `Orientation: ${orientation}. Click to rotate`}
+        title={fixed ? "Laptops have a fixed orientation" : `Rotate (${orientation})`}
         onClick={() => update((s) => void (s.devices.slots[index].orientation = toggleOrientation(s.devices.slots[index].orientation)))}
         data-testid={`orientation-${index}`}
       >
@@ -259,7 +262,7 @@ function SlotView({ index }: { index: number }) {
           {infoOpen && <SpecPopover profile={profile} orientation={slot.orientation} />}
         </div>
         <div className="caption-dims" data-testid={`caption-dims-${index}`}>
-          {describeDisplay(profile, slot.orientation)} · {slot.orientation} · {Math.round(scale * 100)}%
+          {describeDisplay(profile, slot.orientation)} · {profile.fixedOrientation ? "landscape" : slot.orientation} · {Math.round(scale * 100)}%
         </div>
         {showSafe && (
           <div className="legend">

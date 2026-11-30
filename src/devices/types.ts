@@ -1,5 +1,5 @@
 export type Orientation = "portrait" | "landscape";
-export type DeviceFamily = "iphone" | "ipad";
+export type DeviceFamily = "iphone" | "ipad" | "mac";
 
 /**
  * `verified`: display resolution published by Apple.
@@ -57,6 +57,8 @@ export interface DeviceProfile {
   /** Short token used in screenshot file names. */
   fileToken: string;
   family: DeviceFamily;
+  /** Laptops have a single fixed orientation; the stored layout is already landscape-shaped. */
+  fixedOrientation?: boolean;
   status: SpecStatus;
   year: number;
   /** Human-readable explanation of what is verified and what is approximated. */
@@ -94,6 +96,12 @@ export interface DeviceProfile {
     buttons: ButtonSpec[];
     homeIndicator: { width: number; height: number; bottom: number } | null;
     statusBarHeight: number;
+    /** Override of the bezel width in pt (otherwise derived from the physical size). */
+    bezel?: number;
+    /** Override of the chassis corner radius in pt. */
+    bodyRadius?: number;
+    /** Laptop keyboard base drawn below the lid. */
+    base?: { height: number };
     provenance: Provenance;
   };
   userAgent: { ua: string; platform: string; maxTouchPoints: number };
@@ -112,6 +120,8 @@ export interface FrameLayout {
   bodyRadius: number;
   cutout: { kind: "notch" | "island"; rect: Rect; radius: number } | null;
   camera: { rect: Rect } | null;
+  /** Laptop base below the lid, in chassis coordinates. */
+  base: Rect | null;
   buttons: { kind: ButtonSpec["kind"]; rect: Rect }[];
   /** Software overlays, in *screen* coordinates. */
   homeIndicator: Rect | null;

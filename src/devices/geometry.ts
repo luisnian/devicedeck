@@ -12,20 +12,27 @@ export function toggleOrientation(o: Orientation): Orientation {
   return o === "portrait" ? "landscape" : "portrait";
 }
 
+/** Laptops ignore the requested orientation. */
+export function effectiveOrientation(p: DeviceProfile, o: Orientation): Orientation {
+  return p.fixedOrientation ? "portrait" : o;
+}
+
 /** Logical CSS viewport for an orientation (what `window.innerWidth/innerHeight` reports). */
 export function getViewport(p: DeviceProfile, o: Orientation): Size {
+  o = effectiveOrientation(p, o);
   const { widthPt: w, heightPt: h } = p.display;
   return o === "portrait" ? { width: w, height: h } : { width: h, height: w };
 }
 
 /** Physical pixel size for an orientation. */
 export function getPixelSize(p: DeviceProfile, o: Orientation): Size {
+  o = effectiveOrientation(p, o);
   const { pixelWidth: w, pixelHeight: h } = p.display;
   return o === "portrait" ? { width: w, height: h } : { width: h, height: w };
 }
 
 export function getSafeArea(p: DeviceProfile, o: Orientation): Insets {
-  return { ...p.safeArea[o] };
+  return { ...p.safeArea[effectiveOrientation(p, o)] };
 }
 
 /**
@@ -54,6 +61,7 @@ export function screenSizeMm(p: DeviceProfile): { w: number; h: number } {
 
 /** Bezel thickness in CSS points, derived from the physical body and screen sizes. */
 export function bezelPt(p: DeviceProfile): number {
+  if (p.frame.bezel !== undefined) return p.frame.bezel;
   const s = screenSizeMm(p);
   const ptPerMm = p.display.widthPt / s.w;
   return round(Math.max(6, ((p.physical.widthMm - s.w) / 2) * ptPerMm), 1);
@@ -67,6 +75,7 @@ export function rotateRect(r: Rect, outer: Size, dir: "ccw" | "cw"): Rect {
 
 /** Compute every box of the device chassis for an orientation. */
 export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
+  o = effectiveOrientation(p, o);
   const f = p.frame;
   const bezel = bezelPt(p);
   const vpPortrait: Size = { width: p.display.widthPt, height: p.display.heightPt };
@@ -108,6 +117,8 @@ export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
     return { kind: b.kind, rect: rot(r) };
   });
 
+  const base: Rect | null = f.base ? { x: 0, y: outer.height - 1, w: outer.width, h: f.base.height } : null;
+
   const insets = getSafeArea(p, o);
   const safeAreaRects = {
     top: { x: 0, y: 0, w: vp.width, h: insets.top },
@@ -133,9 +144,10 @@ export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
     bezel,
     rim: p.family === "iphone" ? 3 : 2,
     screenRadius: f.screenRadius,
-    bodyRadius: f.screenRadius + bezel,
+    bodyRadius: f.bodyRadius ?? f.screenRadius + bezel,
     cutout,
     camera,
+    base,
     buttons,
     homeIndicator,
     statusBar,
@@ -146,7 +158,8 @@ export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
 
 /** Box the chassis occupies including protruding buttons. */
 export function paddedOuter(layout: FrameLayout): Size {
-  return { width: layout.outer.width + BUTTON_PROTRUSION * 2, height: layout.outer.height + BUTTON_PROTRUSION * 2 };
+  const baseH = layout.base ? layout.base.h - 1 : 0;
+  return { width: layout.outer.width + BUTTON_PROTRUSION * 2, height: layout.outer.height + baseH + BUTTON_PROTRUSION * 2 };
 }
 
 export function fitScale(box: Size, available: Size, padding = 32, max = 1.5): number {

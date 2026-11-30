@@ -4,6 +4,7 @@ import type { DeviceProfile, Orientation } from "../devices/types";
 
 /** What the proxy and in-page agent need to impersonate a device. */
 export function buildPreviewConfig(profile: DeviceProfile, orientation: Orientation, touch: boolean): PreviewConfig {
+  touch = touch && profile.family !== "mac";
   return {
     insets: getSafeArea(profile, orientation),
     touch,

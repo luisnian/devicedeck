@@ -35,7 +35,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
     top: P,
     width: layout.outer.width,
     height: layout.outer.height,
-    borderRadius: layout.bodyRadius,
+    borderRadius: profile.family === "mac" ? `${layout.bodyRadius}px ${layout.bodyRadius}px 3px 3px` : layout.bodyRadius,
     background: `linear-gradient(145deg, ${f.finish.edge} 0%, ${f.finish.edgeShade} 48%, ${f.finish.edge} 100%)`,
   };
 
@@ -49,6 +49,15 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
             style={{ ...px(b.rect, P, P), background: `linear-gradient(90deg, ${f.finish.edgeShade}, ${f.finish.edge})` }}
           />
         ))}
+        {layout.base && (
+          <div
+            className="df-base"
+            data-testid="laptop-base"
+            style={{ ...px(layout.base, P, P), background: `linear-gradient(180deg, ${f.finish.edge}, ${f.finish.edgeShade})` }}
+          >
+            <span className="df-base-groove" />
+          </div>
+        )}
         <div className="df-chassis" style={chassisStyle}>
           <div className="df-bezel" style={{ inset: layout.rim, borderRadius: layout.bodyRadius - layout.rim, background: f.finish.bezel }} />
         </div>
@@ -89,7 +98,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
               borderRadius: layout.cutout.kind === "island" ? layout.cutout.radius : notchRadius(profile, layout, layout.cutout.radius),
             }}
           >
-            {layout.cutout.kind === "island" && <span className="df-lens" />}
+            {(layout.cutout.kind === "island" || profile.family === "mac") && <span className="df-lens" style={profile.family === "mac" ? { margin: "0 auto", width: 8, height: 8 } : undefined} />}
           </div>
         )}
         {layout.camera && (

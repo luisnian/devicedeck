@@ -18,6 +18,10 @@ const IOS_PHONE_UA =
 const IPADOS_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
 
+const MACOS_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
+const macSafari = { ua: MACOS_UA, platform: "MacIntel", maxTouchPoints: 0 };
+
 const phone = { ua: IOS_PHONE_UA, platform: "iPhone", maxTouchPoints: 5 };
 const tablet = { ua: IPADOS_UA, platform: "MacIntel", maxTouchPoints: 5 };
 
@@ -268,6 +272,50 @@ export const DEVICES: readonly DeviceProfile[] = [
     },
     userAgent: tablet,
   },
+  {
+    id: "macbook-pro-16",
+    name: "MacBook Pro 16-inch",
+    fileToken: "MacBookPro16",
+    family: "mac",
+    fixedOrientation: true,
+    status: "verified",
+    year: 2024,
+    note:
+      "Native 3456×2234 at 254 ppi is published by Apple (16-inch MacBook Pro, M4 / M5 generations). The CSS viewport uses macOS's default scaled mode (1728×1117 @2x), which is derived and can be changed by the user in System Settings. Shown as a full-screen app: the menu bar, window title bar and Dock are not drawn, so a normal window has less room. Notch size and bezel are visual approximations.",
+    sources: [
+      { label: "Apple – MacBook Pro (16-inch, 2024) Tech Specs", url: "https://support.apple.com/en-gb/121554" },
+      { label: "Apple – MacBook Pro (16-inch, M5 Pro or M5 Max) Tech Specs", url: "https://support.apple.com/en-bn/126319" },
+    ],
+    display: {
+      widthPt: 1728,
+      heightPt: 1117,
+      pixelWidth: 3456,
+      pixelHeight: 2234,
+      dpr: 2,
+      provenance: { resolution: "apple", viewport: "derived" },
+    },
+    physical: { widthMm: 355.7, heightMm: 248.1, depthMm: 16.8, screenDiagonalIn: 16.2 },
+    safeArea: {
+      portrait: { top: 0, right: 0, bottom: 0, left: 0 },
+      landscape: { top: 0, right: 0, bottom: 0, left: 0 },
+      provenance: "approximate",
+    },
+    frame: {
+      screenRadius: 10,
+      landscapeRotation: "ccw",
+      finish: { edge: "#8d9096", edgeShade: "#5d6066", bezel: "#050506" },
+      cutout: { kind: "notch", width: 200, height: 32, top: 0, radius: 9 },
+      camera: null,
+      buttons: [],
+      homeIndicator: null,
+      statusBarHeight: 0,
+      bezel: 17,
+      bodyRadius: 16,
+      base: { height: 15 },
+      provenance: "approximate",
+    },
+    userAgent: macSafari,
+  },
 ];
 
 export const DEFAULT_DEVICE_ID = "iphone-12";
@@ -276,8 +324,9 @@ export function getDevice(id: string): DeviceProfile {
   return DEVICES.find((d) => d.id === id) ?? DEVICES[0];
 }
 
-export function devicesByFamily(): { iphone: DeviceProfile[]; ipad: DeviceProfile[] } {
+export function devicesByFamily(): { iphone: DeviceProfile[]; ipad: DeviceProfile[]; mac: DeviceProfile[] } {
   return {
+    mac: DEVICES.filter((d) => d.family === "mac") as DeviceProfile[],
     iphone: DEVICES.filter((d) => d.family === "iphone") as DeviceProfile[],
     ipad: DEVICES.filter((d) => d.family === "ipad") as DeviceProfile[],
   };

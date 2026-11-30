@@ -16,10 +16,12 @@ import {
   screenshotFilename,
   stepZoom,
   toggleOrientation,
+  BUTTON_PROTRUSION,
 } from "../src/devices/geometry";
+import { buildPreviewConfig } from "../src/lib/previewConfig";
 
 describe("device registry", () => {
-  it("contains the six requested devices with unique ids", () => {
+  it("contains the requested devices with unique ids", () => {
     expect(DEVICES.map((d) => d.name)).toEqual([
       "iPhone 12",
       "iPhone 18 Pro",
@@ -27,6 +29,7 @@ describe("device registry", () => {
       "iPad mini",
       "iPad Pro 11-inch",
       "iPad Pro 13-inch",
+      "MacBook Pro 16-inch",
     ]);
     expect(new Set(DEVICES.map((d) => d.id)).size).toBe(DEVICES.length);
     expect(new Set(DEVICES.map((d) => d.fileToken)).size).toBe(DEVICES.length);
@@ -266,5 +269,29 @@ describe("custom / concept profiles", () => {
     expect(c.display.dpr).toBe(4);
     const l = layoutFrame(c, "landscape");
     expect(l.outer.width).toBeGreaterThan(l.viewport.width);
+  });
+});
+
+describe("MacBook Pro 16-inch", () => {
+  const d = getDevice("macbook-pro-16");
+  it("uses Apple's native resolution and the default scaled viewport", () => {
+    expect(d.display.pixelWidth).toBe(3456);
+    expect(d.display.pixelHeight).toBe(2234);
+    expect(d.display.widthPt * d.display.dpr).toBe(3456);
+    expect(d.display.heightPt * d.display.dpr).toBe(2234);
+    expect(d.display.provenance.viewport).toBe("derived");
+  });
+  it("ignores orientation: always the landscape viewport", () => {
+    expect(getViewport(d, "landscape")).toEqual({ width: 1728, height: 1117 });
+    expect(getViewport(d, "portrait")).toEqual({ width: 1728, height: 1117 });
+  });
+  it("draws a base below the lid and counts it in the padded size", () => {
+    const l = layoutFrame(d, "landscape");
+    expect(l.base).not.toBeNull();
+    expect(paddedOuter(l).height).toBeGreaterThan(l.outer.height + 2 * BUTTON_PROTRUSION);
+    expect(l.cutout?.kind).toBe("notch");
+  });
+  it("never enables touch emulation", () => {
+    expect(buildPreviewConfig(d, "portrait", true)).toMatchObject({ touch: false, maxTouchPoints: 0, platform: "MacIntel" });
   });
 });

@@ -10,7 +10,7 @@ Stack: Tauri 2 · Rust · React · TypeScript · Vite · xterm.js · Zustand · 
 - **Real PTY terminal** (login shell; PowerShell/cmd on Windows): ANSI colour, Ctrl+C/D, resize, scrollback, history, multiple tabs.
 - **Dev server manager**: Start / Stop / Restart, status never says “running” before the process exists and the URL answers, exit codes, port-in-use warning, no orphaned processes on quit.
 - **URL auto-detection** from output (`Local:`, `Network:`, `localhost`, `127.0.0.1`, Vite, Next…). No hard-coded port. Manual URL also works.
-- **Devices**: iPhone 12, iPhone 18 Pro, iPhone 18 Pro Max, iPad mini, iPad Pro 11″, iPad Pro 13″ + custom (concept) profiles. Each shows a *Verified* or *Concept* badge and its sources.
+- **Devices**: iPhone 12, iPhone 18 Pro, iPhone 18 Pro Max, iPad mini, iPad Pro 11″, iPad Pro 13″, MacBook Pro 16″ + custom (concept) profiles. Each shows a *Verified* or *Concept* badge and its sources.
 - **CSS frames** (notch / Dynamic Island, buttons, bezel, status bar, home indicator), portrait/landscape, zoom Fit/50/75/100/125/custom. Zoom never changes the CSS viewport.
 - **Safe-area simulation**: `env(safe-area-inset-*)` and `viewport-fit=cover`; overlay distinguishes frame, viewport and safe area.
 - **Comparison mode**: 1–3 devices, shared server/URL, independent orientation and zoom, synchronized reload.
