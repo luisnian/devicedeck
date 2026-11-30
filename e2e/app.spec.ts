@@ -405,3 +405,38 @@ test.describe("side panel toggle", () => {
     await expect(page.getByTestId("sidebar")).toBeVisible();
   });
 });
+
+test.describe("device-only mode", () => {
+  test("hides every bar, enlarges the device and exits with Esc", async ({ page }) => {
+    await open(page);
+    const h = async () => (await page.getByTestId("device-frame").first().boundingBox())!.height;
+    const before = await h();
+    await page.getByTestId("enter-focus").click();
+    await expect(page.getByTestId("app")).toHaveClass(/focus-mode/);
+    await expect(page.getByTestId("sidebar")).toBeHidden();
+    await expect(page.locator(".toolbar")).toBeHidden();
+    await expect(page.locator(".urlbar")).toBeHidden();
+    await expect(page.getByTestId("caption-dims-0")).toBeHidden();
+    await expect(page.getByTestId("device-frame").first()).toBeVisible();
+    await expect.poll(h).toBeGreaterThan(before * 1.1);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("app")).not.toHaveClass(/focus-mode/);
+    await expect(page.locator(".toolbar")).toBeVisible();
+    await expect(page.getByTestId("sidebar")).toBeVisible();
+
+    // shortcut toggles it too, and the floating button exits
+    await page.keyboard.press("Control+Shift+F");
+    await expect(page.getByTestId("app")).toHaveClass(/focus-mode/);
+    await page.getByTestId("exit-focus").click({ force: true });
+    await expect(page.getByTestId("app")).not.toHaveClass(/focus-mode/);
+  });
+
+  test("keeps a previously hidden side panel hidden after leaving", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("toggle-sidebar").click();
+    await page.getByTestId("enter-focus").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("app")).toHaveClass(/sidebar-hidden/);
+  });
+});

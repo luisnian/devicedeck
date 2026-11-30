@@ -43,6 +43,7 @@ import {
   IconStatusBar,
   IconLaptop,
   IconSidebar,
+  IconFocus,
   IconPin,
   IconTablet,
   IconTouch,
@@ -566,6 +567,7 @@ function Toolbar({ scale0 }: { scale0: number }) {
   const takeScreenshots = useApp((s) => s.takeScreenshots);
   const shotDir = useApp((s) => s.settings.screenshots.dir);
   const sidebarHidden = useApp((s) => s.settings.layout.sidebarHidden);
+  const setFocusMode = useApp((s) => s.setFocusMode);
   const t = useT();
 
   return (
@@ -579,6 +581,15 @@ function Toolbar({ scale0 }: { scale0: number }) {
         data-testid="toggle-sidebar"
       >
         <IconSidebar />
+      </button>
+      <button
+        className="btn btn-icon"
+        aria-label={t("toolbar.focus")}
+        title={`${t("toolbar.focus")} (${/Mac/i.test(navigator.platform) ? "⌘" : "Ctrl+"}⇧F)`}
+        onClick={() => setFocusMode(true)}
+        data-testid="enter-focus"
+      >
+        <IconFocus />
       </button>
       {count === 1 && <SlotControls index={0} scale={scale0} />}
       <div className="spacer" data-tauri-drag-region />

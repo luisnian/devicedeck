@@ -187,6 +187,8 @@ export const es: Record<Key, string> = {
   "toolbar.systemUi": "Barra de estado e indicador de inicio",
   "toolbar.hideSidebar": "Ocultar el panel lateral",
   "toolbar.showSidebar": "Mostrar el panel lateral",
+  "toolbar.focus": "Solo el dispositivo (ocultar todas las barras)",
+  "focus.exit": "Salir (Esc)",
   "toolbar.shot": "Hacer captura",
   "toolbar.shotTo": "Guardar en {dir}",
   "toolbar.shotFirst": "Hacer captura (primero elige una carpeta)",

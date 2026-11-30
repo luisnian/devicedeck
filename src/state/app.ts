@@ -80,6 +80,9 @@ interface AppState {
   toasts: Toast[];
   confirmRequest: ConfirmRequest | null;
   settingsOpen: boolean;
+  /** Only the device(s) on screen: no side panel, toolbar, address bar or captions. */
+  focusMode: boolean;
+  setFocusMode(on: boolean): void;
   github: GithubState;
   setGithubOpen(open: boolean): void;
   startGithubSync(): Promise<void>;
@@ -314,6 +317,10 @@ export const useApp = create<AppState>((set, get) => {
     toasts: [],
     confirmRequest: null,
     settingsOpen: false,
+    focusMode: false,
+    setFocusMode(on) {
+      set({ focusMode: on });
+    },
     github: { open: false, running: false, dir: null, total: 0, done: 0, items: [], summary: null, error: null },
 
     async init() {

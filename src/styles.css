@@ -47,6 +47,13 @@ button { font: inherit; color: inherit; }
 .app.sidebar-hidden .divider { visibility: hidden; pointer-events: none; }
 /* macOS draws the traffic lights over the top-left corner: keep clear of them when the sidebar is hidden. */
 .is-mac.sidebar-hidden .toolbar { padding-left: 84px; }
+/* focus mode: only the device(s) */
+.focus-mode .toolbar, .focus-mode .urlbar, .focus-mode .slot-head, .focus-mode .slot-caption { display: none; }
+.focus-mode .stage { padding: 0; gap: 0; }
+.focus-mode .slot-scroll { padding: 14px; }
+.focus-bar { position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 30; display: flex; justify-content: flex-end; align-items: center; padding: 0 10px; }
+.focus-exit { opacity: 0; transition: opacity .2s; font-size: 12px; padding: 3px 10px; background: rgba(30,31,36,.85); }
+.focus-bar:hover .focus-exit, .focus-exit:focus-visible { opacity: 1; }
 .divider { position: relative; cursor: col-resize; background: transparent; touch-action: none; z-index: 5; }
 .divider::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); transition: background .15s, width .15s, left .15s; }
 .divider:hover::after, .divider:focus-visible::after, .is-dragging .divider::after { background: var(--accent); width: 3px; left: 2px; border-radius: 2px; }

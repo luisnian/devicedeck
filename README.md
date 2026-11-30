@@ -62,3 +62,7 @@ Al abrir una carpeta por primera vez, la app detecta el tipo y arranca sola: **W
 ## Panel lateral
 
 El botón de la esquina superior izquierda de la barra (o **Ctrl/⌘+B**) oculta el panel del terminal para dar todo el ancho a la vista previa; el estado se recuerda. El servidor y los terminales siguen funcionando mientras está oculto.
+
+## Solo el dispositivo
+
+El botón de marco con dispositivo en la barra (o **Ctrl/⌘+Shift+F**) deja a pantalla completa únicamente el dispositivo (o los 2–3 de la comparación), sin panel lateral, barras ni textos. **Esc** o el botón «Salir» que aparece arriba a la derecha al acercar el ratón vuelven a la vista normal; el servidor sigue funcionando. Los ajustes de zoom, orientación y ventana se conservan.

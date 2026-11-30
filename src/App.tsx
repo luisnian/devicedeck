@@ -12,7 +12,9 @@ const MIN_WORKSPACE_PX = 420;
 export default function App() {
   const hydrated = useApp((s) => s.hydrated);
   const ratio = useApp((s) => s.settings.layout.sidebarRatio);
-  const hidden = useApp((s) => s.settings.layout.sidebarHidden);
+  const sidebarHidden = useApp((s) => s.settings.layout.sidebarHidden);
+  const focus = useApp((s) => s.focusMode);
+  const hidden = sidebarHidden || focus;
   const os = useApp((s) => s.info?.os);
   const update = useApp((s) => s.update);
   const t = useT();
@@ -26,6 +28,10 @@ export default function App() {
   // Global shortcuts. ⌘/Ctrl+R reload preview, +L focus address, +Shift+S screenshot, +O open folder.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && useApp.getState().focusMode) {
+        useApp.getState().setFocusMode(false);
+        return;
+      }
       const mod = /Mac/i.test(navigator.platform) ? e.metaKey : e.ctrlKey;
       if (!mod || e.altKey) return;
       const key = e.key.toLowerCase();
@@ -39,6 +45,9 @@ export default function App() {
       } else if (key === "s" && e.shiftKey) {
         e.preventDefault();
         void s.takeScreenshots();
+      } else if (key === "f" && e.shiftKey) {
+        e.preventDefault();
+        s.setFocusMode(!s.focusMode);
       } else if (key === "b" && !e.shiftKey) {
         e.preventDefault();
         s.update((st) => void (st.layout.sidebarHidden = !st.layout.sidebarHidden));
@@ -77,7 +86,7 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      className={`app ${os === "macos" ? "is-mac" : ""} ${drag !== null ? "is-dragging" : ""} ${hidden ? "sidebar-hidden" : ""}`}
+      className={`app ${os === "macos" ? "is-mac" : ""} ${drag !== null ? "is-dragging" : ""} ${hidden ? "sidebar-hidden" : ""} ${focus ? "focus-mode" : ""}`}
       style={{ gridTemplateColumns: hidden ? "0 0 1fr" : `${(effective * 100).toFixed(3)}% 7px 1fr` }}
       data-testid="app"
       data-ready={hydrated}
@@ -104,6 +113,13 @@ export default function App() {
         }}
       />
       <Workspace />
+      {focus && (
+        <div className="focus-bar" data-tauri-drag-region>
+          <button className="btn focus-exit" onClick={() => useApp.getState().setFocusMode(false)} data-testid="exit-focus" title="Esc">
+            {t("focus.exit")}
+          </button>
+        </div>
+      )}
       <ConfirmDialog />
       <SettingsDialog />
       <GithubDialog />

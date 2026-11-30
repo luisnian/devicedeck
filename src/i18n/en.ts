@@ -194,6 +194,8 @@ export const en = {
   "toolbar.systemUi": "Status bar and home indicator",
   "toolbar.hideSidebar": "Hide side panel",
   "toolbar.showSidebar": "Show side panel",
+  "toolbar.focus": "Device only (hide all bars)",
+  "focus.exit": "Exit (Esc)",
   "toolbar.shot": "Take screenshot",
   "toolbar.shotTo": "Save to {dir}",
   "toolbar.shotFirst": "Take screenshot (choose a folder first)",
