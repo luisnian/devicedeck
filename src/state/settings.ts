@@ -11,7 +11,20 @@ export interface RecentProject {
   /** Dev command remembered for this project. */
   command: string;
   lastOpened: number;
+  /** Device layout and preview toggles remembered for this project. */
+  layout?: ProjectLayout;
+  /** Start the dev server as soon as the project is opened. */
+  autoStart?: boolean;
 }
+
+export type PreviewFlags = Pick<Settings["preview"], "safeAreaOverlay" | "systemUi" | "touch" | "geo">;
+
+export interface ProjectLayout {
+  devices: Settings["devices"];
+  preview: PreviewFlags;
+}
+
+export type Language = "auto" | "en" | "es";
 
 export interface CustomDevice {
   width: number;
@@ -31,6 +44,7 @@ export interface SlotSettings {
 
 export interface Settings {
   version: 1;
+  language: Language;
   layout: { sidebarRatio: number };
   projects: { recent: RecentProject[]; activePath: string | null; defaultDir: string | null };
   devices: { count: 1 | 2 | 3; slots: SlotSettings[] };
@@ -72,6 +86,7 @@ export const DEFAULT_COMMAND = "npm run dev";
 export function defaultSettings(): Settings {
   return {
     version: 1,
+    language: "auto",
     layout: { sidebarRatio: DEFAULT_SIDEBAR_RATIO },
     projects: { recent: [], activePath: null, defaultDir: null },
     devices: {
@@ -110,6 +125,39 @@ export function clampSidebarRatio(r: number): number {
   return Math.min(MAX_SIDEBAR_RATIO, Math.max(MIN_SIDEBAR_RATIO, r));
 }
 
+function normalizeFlags(v: Record<string, unknown>, base: PreviewFlags): PreviewFlags {
+  return {
+    safeAreaOverlay: bool(v.safeAreaOverlay, base.safeAreaOverlay),
+    systemUi: bool(v.systemUi, base.systemUi),
+    touch: bool(v.touch, base.touch),
+    geo: normalizeGeo(v.geo, base.geo),
+  };
+}
+
+function normalizeDevices(rawDevices: unknown, base: Settings["devices"]): Settings["devices"] {
+  const d = { count: base.count, slots: base.slots.map((x) => ({ ...x })) } as Settings["devices"];
+  const devices = isObj(rawDevices) ? rawDevices : {};
+  d.count = devices.count === 2 || devices.count === 3 ? devices.count : 1;
+  if (Array.isArray(devices.slots)) {
+    devices.slots.slice(0, 3).forEach((s, i) => {
+      if (!isObj(s)) return;
+      const c = isObj(s.custom) ? s.custom : null;
+      const custom = c ? { width: num(c.width, 390, 200, 3000), height: num(c.height, 844, 200, 3000), dpr: num(c.dpr, 3, 1, 4) } : undefined;
+      const known = DEVICES.some((x) => x.id === s.deviceId) || (s.deviceId === "custom" && !!custom);
+      d.slots[i] = {
+        deviceId: known ? (s.deviceId as string) : d.slots[i].deviceId,
+        orientation: s.orientation === "landscape" ? "landscape" : "portrait",
+        zoom: s.zoom === "fit" || s.zoom === undefined ? "fit" : typeof s.zoom === "number" ? clampZoom(s.zoom) : "fit",
+        ...(custom ? { custom } : {}),
+        ...(isObj(s.window)
+          ? { window: { w: num(s.window.w, 1280, 100, 10000), h: num(s.window.h, 800, 100, 10000), x: num(s.window.x, 0, 0, 10000), y: num(s.window.y, 0, 0, 10000) } }
+          : {}),
+      };
+    });
+  }
+  return d;
+}
+
 /** Merge untrusted stored JSON onto defaults, discarding anything malformed. */
 export function normalizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
@@ -129,6 +177,10 @@ export function normalizeSettings(raw: unknown): Settings {
         name: str(p.name, p.path.split(/[\\/]/).filter(Boolean).pop() ?? p.path) as string,
         command: str(p.command, DEFAULT_COMMAND) as string,
         lastOpened: num(p.lastOpened, 0, 0, Number.MAX_SAFE_INTEGER),
+        ...(isObj(p.layout)
+          ? { layout: { devices: normalizeDevices(p.layout.devices, d.devices), preview: normalizeFlags(isObj(p.layout.preview) ? p.layout.preview : {}, d.preview) } }
+          : {}),
+        ...(p.autoStart === true ? { autoStart: true } : {}),
       });
     }
   }
@@ -136,35 +188,15 @@ export function normalizeSettings(raw: unknown): Settings {
   d.projects.activePath = str(projects.activePath, null);
   d.projects.defaultDir = str(projects.defaultDir, null);
 
-  const devices = isObj(raw.devices) ? raw.devices : {};
-  d.devices.count = devices.count === 2 || devices.count === 3 ? devices.count : 1;
-  if (Array.isArray(devices.slots)) {
-    devices.slots.slice(0, 3).forEach((s, i) => {
-      if (!isObj(s)) return;
-      const c = isObj(s.custom) ? s.custom : null;
-      const custom = c ? { width: num(c.width, 390, 200, 3000), height: num(c.height, 844, 200, 3000), dpr: num(c.dpr, 3, 1, 4) } : undefined;
-      const known = DEVICES.some((x) => x.id === s.deviceId) || (s.deviceId === "custom" && !!custom);
-      d.devices.slots[i] = {
-        deviceId: known ? (s.deviceId as string) : d.devices.slots[i].deviceId,
-        orientation: s.orientation === "landscape" ? "landscape" : "portrait",
-        zoom: s.zoom === "fit" || s.zoom === undefined ? "fit" : typeof s.zoom === "number" ? clampZoom(s.zoom) : "fit",
-        ...(custom ? { custom } : {}),
-        ...(isObj(s.window)
-          ? { window: { w: num(s.window.w, 1280, 100, 10000), h: num(s.window.h, 800, 100, 10000), x: num(s.window.x, 0, 0, 10000), y: num(s.window.y, 0, 0, 10000) } }
-          : {}),
-      };
-    });
-  }
+  d.devices = normalizeDevices(raw.devices, d.devices);
 
   const preview = isObj(raw.preview) ? raw.preview : {};
   d.preview = {
     mode: preview.mode === "direct" ? "direct" : "proxy",
-    safeAreaOverlay: bool(preview.safeAreaOverlay, d.preview.safeAreaOverlay),
-    systemUi: bool(preview.systemUi, d.preview.systemUi),
-    touch: bool(preview.touch, d.preview.touch),
     allowExternal: bool(preview.allowExternal, d.preview.allowExternal),
-    geo: normalizeGeo(preview.geo, d.preview.geo),
+    ...normalizeFlags(preview, d.preview),
   };
+  d.language = raw.language === "en" || raw.language === "es" ? raw.language : "auto";
 
   d.screenshots.dir = str(isObj(raw.screenshots) ? raw.screenshots.dir : null, null);
 
@@ -177,6 +209,12 @@ export function normalizeSettings(raw: unknown): Settings {
     serverHistory: strArray(term.serverHistory, 30),
   };
   return d;
+}
+
+/** Snapshot of what should be remembered per project. */
+export function layoutOf(s: Settings): ProjectLayout {
+  const { safeAreaOverlay, systemUi, touch, geo } = s.preview;
+  return { devices: structuredClone(s.devices), preview: { safeAreaOverlay, systemUi, touch, geo: { ...geo } } };
 }
 
 /** Return `recent` with `project` moved/added to the front. */

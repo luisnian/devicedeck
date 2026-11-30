@@ -12,3 +12,6 @@
 - Status bar and home indicator are decorative overlays, not iOS.
 - The terminal has the user’s full OS permissions.
 - Installers were not built or run on macOS/Windows in the development environment (Linux); see docs/BUILD.md and run the manual checklist.
+
+- Tras recargar la interfaz (solo desarrollo) todas las sesiones PTY vivas se reasocian al proyecto activo; los contextos en segundo plano no se reconstruyen.
+- La barra de menús simulada del Mac (File/Edit…) y los nombres de lugares predefinidos no se traducen.

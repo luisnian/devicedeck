@@ -34,3 +34,11 @@ The agent also simulates `navigator.geolocation` (and the geolocation permission
 
 ## State
 Zustand store (`state/app.ts`); settings schema v1 (`state/settings.ts`) normalised on load and saved debounced via the backend.
+
+## Contextos de proyecto (`suspended`)
+
+`state/app.ts` guarda el proyecto activo en `tabs/server/previewUrl/...` y los demás en `suspended[path]` (`SuspendedProject`). `openProject` aparca el contexto actual, restaura el del destino si existe (o crea shell nueva y, con `autoStart`, arranca el servidor). Los eventos PTY se enrutan por id de sesión (`serverOf`, `updateServerBy`, `suspendedOwner`), de modo que un servidor en segundo plano sigue actualizando su estado y su URL. El layout por proyecto (`RecentProject.layout`, `layoutOf`) se escribe en cada `update()`.
+
+## i18n
+
+`src/i18n/{en,es}.ts` + `index.ts`: `tr()` (fuera de React) y `useT()` (hook). La clave `Key` se deriva del diccionario inglés y `es` es `Record<Key,string>`, por lo que una clave que falte rompe `tsc`. Ajuste `language: auto|en|es` (auto = `navigator.language`).

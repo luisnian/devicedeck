@@ -3,6 +3,7 @@ import { getBackend, type PreviewConfig, type PreviewInfo } from "../lib/bridge"
 import { buildPreviewConfig } from "../lib/previewConfig";
 import { postToFrame, registerFrame, type AgentMessage } from "../lib/previewBus";
 import { originOf, pathOf, toProxyUrl, toTargetUrl } from "../lib/url";
+import { useT } from "../i18n/index";
 import { useApp } from "../state/app";
 import type { DeviceProfile, Orientation } from "../devices/types";
 
@@ -21,6 +22,7 @@ type Phase = "opening" | "ready" | "failed";
  * page keeps its state and only its viewport changes.
  */
 export function PreviewFrame({ slotId, profile, orientation }: Props) {
+  const t = useT();
   const previewUrl = useApp((s) => s.previewUrl);
   const navNonce = useApp((s) => s.navNonce);
   const reloadNonce = useApp((s) => s.reloadNonce);
@@ -170,9 +172,9 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
   if (!previewUrl) {
     return (
       <div className="pv-empty" data-testid="preview-empty">
-        <div className="pv-empty-title">No preview yet</div>
+        <div className="pv-empty-title">{t("pv.none")}</div>
         <p>
-          Run <code>npm run dev</code> in the terminal, or press <b>Start</b>. The address is detected automatically — or type one in the address bar.
+          {t("pv.noneBody")}
         </p>
       </div>
     );
@@ -180,7 +182,7 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
   if (phase === "failed") {
     return (
       <div className="pv-empty pv-error" data-testid="preview-error">
-        <div className="pv-empty-title">Can’t open this preview</div>
+        <div className="pv-empty-title">{t("pv.cantOpen")}</div>
         <p>{error}</p>
       </div>
     );
@@ -194,7 +196,7 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
         key={preview.id}
         className="pv-iframe"
         data-testid={`preview-iframe-${slotId}`}
-        title={`Preview ${profile.name}`}
+        title={t("pv.title", { name: profile.name })}
         src={preview.origin + preview.path}
         onLoad={() => {
           useApp.getState().setLoading(slotId, false);
@@ -207,8 +209,8 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
       {loading && <div className="pv-loading" data-testid="preview-loading" />}
       {mode === "direct" && connection === "unreachable" && (
         <div className="pv-empty pv-overlay" data-testid="preview-unreachable">
-          <div className="pv-empty-title">Waiting for the dev server</div>
-          <p>Nothing is answering at {preview.targetOrigin}.</p>
+          <div className="pv-empty-title">{t("pv.waiting")}</div>
+          <p>{t("pv.nothing", { origin: preview.targetOrigin })}</p>
         </div>
       )}
     </>

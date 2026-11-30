@@ -136,6 +136,7 @@ test("MacBook window mode: preset size reaches the page, edge drag resizes, surv
   await page.mouse.move(h!.x + 60, h!.y + h!.height / 2, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => (await info(page)).w).toBeGreaterThan(1280);
+  await page.waitForTimeout(500); // let the final size settle before reading it
   const w2 = (await info(page)).w;
 
   await page.waitForTimeout(700);

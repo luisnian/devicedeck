@@ -2,17 +2,31 @@ import { useRef, useState } from "react";
 import { useClickOutside } from "../hooks";
 import { stepHistory } from "../lib/command";
 import { shortUrl } from "../lib/url";
+import { useT, type Key } from "../i18n/index";
 import { useApp, type ServerStatus } from "../state/app";
 import { IconChevron, IconFolder, IconHistory, IconPlay, IconPlus, IconRestart, IconStop, IconTerminal, IconTrash, IconX } from "./Icons";
 import { TerminalView } from "./TerminalView";
 
 const home = (p: string, homeDir: string | null) => (homeDir && p.startsWith(homeDir) ? "~" + p.slice(homeDir.length) : p);
 
+const STATUS_KEY: Record<ServerStatus, Key> = {
+  idle: "status.idle",
+  starting: "status.starting",
+  running: "status.running",
+  stopping: "status.stopping",
+  exited: "status.exited",
+  failed: "status.failed",
+};
+
 function ProjectMenu() {
   const settings = useApp((s) => s.settings);
   const homeDir = useApp((s) => s.homeDir);
   const active = useApp((s) => s.activeProject());
-  const { openProject, chooseProject, chooseDefaultDir, forgetProject } = useApp.getState();
+  const suspended = useApp((s) => s.suspended);
+  const activeStatus = useApp((s) => s.server.status);
+  const hasServer = useApp((s) => !!s.server.sessionId);
+  const t = useT();
+  const { openProject, chooseProject, chooseDefaultDir, forgetProject, setAutoStart, stopBackground } = useApp.getState();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
@@ -23,18 +37,18 @@ function ProjectMenu() {
         <IconFolder />
         <span className="project-text">
           <span className="project-name" data-testid="project-name">
-            {active?.name ?? "Open a project…"}
+            {active?.name ?? t("project.open")}
           </span>
           <span className="project-path" data-testid="project-path">
-            <bdi>{active ? home(active.path, homeDir) : settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : "No folder selected"}</bdi>
+            <bdi>{active ? home(active.path, homeDir) : settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : t("project.noFolder")}</bdi>
           </span>
         </span>
         <IconChevron size={12} />
       </button>
       {open && (
         <div className="popover project-menu" role="menu" data-testid="project-menu">
-          <div className="menu-heading">Recent projects</div>
-          {settings.projects.recent.length === 0 && <div className="menu-empty">No recent projects</div>}
+          <div className="menu-heading">{t("project.recent")}</div>
+          {settings.projects.recent.length === 0 && <div className="menu-empty">{t("project.noRecent")}</div>}
           {settings.projects.recent.map((p) => (
             <div key={p.path} className={`menu-row ${p.path === active?.path ? "is-active" : ""}`}>
               <button
@@ -46,10 +60,21 @@ function ProjectMenu() {
                 }}
                 data-testid="recent-project"
               >
-                <span className="menu-main">{p.name}</span>
+                <span className="menu-main">
+                  {(() => {
+                    const st = p.path === active?.path ? (hasServer ? activeStatus : null) : suspended[p.path]?.server.sessionId ? suspended[p.path].server.status : null;
+                    return st && st !== "idle" ? <i className={`dot dot-${st === "exited" || st === "failed" ? "dead" : "live"}`} data-testid="project-dot" data-status={st} title={t(STATUS_KEY[st])} /> : null;
+                  })()}
+                  {p.name}
+                </span>
                 <span className="menu-sub">{home(p.path, homeDir)}</span>
               </button>
-              <button className="btn btn-icon btn-bare" aria-label={`Forget ${p.name}`} onClick={() => forgetProject(p.path)}>
+              {suspended[p.path] && (
+                <button className="btn btn-icon btn-bare" aria-label={t("project.stopBackground", { name: p.name })} title={t("project.stopBackground", { name: p.name })} onClick={() => void stopBackground(p.path)} data-testid="stop-background">
+                  <IconStop size={11} />
+                </button>
+              )}
+              <button className="btn btn-icon btn-bare" aria-label={t("project.forget", { name: p.name })} onClick={() => forgetProject(p.path)}>
                 <IconX size={12} />
               </button>
             </div>
@@ -64,11 +89,17 @@ function ProjectMenu() {
             }}
             data-testid="open-folder"
           >
-            Open folder…
+            {t("project.openFolder")}
           </button>
+          {active && (
+            <label className="menu-check" data-testid="autostart-row">
+              <input type="checkbox" checked={!!active.autoStart} onChange={(e) => setAutoStart(e.target.checked)} data-testid="autostart" />
+              <span>{t("project.autoStart")}</span>
+            </label>
+          )}
           <button className="menu-item" role="menuitem" onClick={() => void chooseDefaultDir()} data-testid="set-default-dir">
-            <span className="menu-main">Default directory…</span>
-            <span className="menu-sub">{settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : "Home folder"}</span>
+            <span className="menu-main">{t("project.defaultDir")}</span>
+            <span className="menu-sub">{settings.projects.defaultDir ? home(settings.projects.defaultDir, homeDir) : t("project.homeFolder")}</span>
           </button>
         </div>
       )}
@@ -76,20 +107,12 @@ function ProjectMenu() {
   );
 }
 
-const STATUS_TEXT: Record<ServerStatus, string> = {
-  idle: "Stopped",
-  starting: "Starting…",
-  running: "Running",
-  stopping: "Stopping…",
-  exited: "Exited",
-  failed: "Failed to start",
-};
-
 function ServerBar() {
   const server = useApp((s) => s.server);
   const previewUrl = useApp((s) => s.previewUrl);
   const history = useApp((s) => s.settings.terminal.serverHistory);
   const canRun = useApp((s) => !!s.workingDir());
+  const t = useT();
   const { startServer, stopServer, restartServer, setProjectCommand, clearActive } = useApp.getState();
   const [idx, setIdx] = useState(-1);
   const busy = server.status === "starting" || server.status === "running" || server.status === "stopping";
@@ -97,10 +120,10 @@ function ServerBar() {
 
   const label =
     server.status === "exited" && server.exitCode !== null
-      ? `Exited (code ${server.exitCode})`
+      ? t("status.exitedCode", { code: server.exitCode })
       : server.status === "running" && previewUrl
-        ? `Running · ${shortUrl(previewUrl)}`
-        : STATUS_TEXT[server.status];
+        ? t("status.runningAt", { url: shortUrl(previewUrl) })
+        : t(STATUS_KEY[server.status]);
 
   return (
     <div className="serverbar">
@@ -112,7 +135,7 @@ function ServerBar() {
           disabled={busy}
           spellCheck={false}
           placeholder="npm run dev"
-          aria-label="Dev server command"
+          aria-label={t("server.command")}
           data-testid="server-command"
           onChange={(e) => setProjectCommand(e.target.value)}
           onKeyDown={(e) => {
@@ -128,15 +151,15 @@ function ServerBar() {
       </div>
       <div className="server-row">
         <button className="btn btn-primary" disabled={busy || !canRun} onClick={() => void startServer()} data-testid="server-start">
-          <IconPlay size={13} /> Start
+          <IconPlay size={13} /> {t("server.start")}
         </button>
         <button className="btn" disabled={!live} onClick={() => void stopServer()} data-testid="server-stop">
-          <IconStop size={13} /> Stop
+          <IconStop size={13} /> {t("server.stop")}
         </button>
         <button className="btn" disabled={server.status === "stopping" || !canRun} onClick={() => void restartServer()} data-testid="server-restart">
-          <IconRestart size={13} /> Restart
+          <IconRestart size={13} /> {t("server.restart")}
         </button>
-        <button className="btn btn-icon" aria-label="Clear terminal" title="Clear terminal (⌘K)" onClick={clearActive} data-testid="terminal-clear">
+        <button className="btn btn-icon" aria-label={t("server.clear")} title={t("server.clearHint")} onClick={clearActive} data-testid="terminal-clear">
           <IconTrash />
         </button>
         <span className={`pill pill-${server.status}`} data-testid="server-status" data-status={server.status} title={server.note ?? undefined}>
@@ -151,6 +174,7 @@ function ServerBar() {
 function TerminalTabs() {
   const tabs = useApp((s) => s.tabs);
   const activeTab = useApp((s) => s.activeTab);
+  const t18 = useT();
   const { selectTab, closeTab, newShell } = useApp.getState();
   return (
     <div className="tabs" role="tablist">
@@ -160,12 +184,12 @@ function TerminalTabs() {
             <i className={`dot ${t.alive ? "dot-live" : "dot-dead"}`} />
             {t.label}
           </button>
-          <button className="tab-close" aria-label={`Close ${t.label}`} onClick={() => void closeTab(t.id)}>
+          <button className="tab-close" aria-label={t18("tabs.close", { name: t.label })} onClick={() => void closeTab(t.id)}>
             <IconX size={11} />
           </button>
         </div>
       ))}
-      <button className="btn btn-icon btn-bare" aria-label="New shell" title="New shell" onClick={() => void newShell()} data-testid="new-shell">
+      <button className="btn btn-icon btn-bare" aria-label={t18("tabs.newShell")} title={t18("tabs.newShell")} onClick={() => void newShell()} data-testid="new-shell">
         <IconPlus size={14} />
       </button>
     </div>
@@ -175,6 +199,7 @@ function TerminalTabs() {
 function CommandBar() {
   const history = useApp((s) => s.settings.terminal.history);
   const runInShell = useApp((s) => s.runInShell);
+  const t = useT();
   const [value, setValue] = useState("");
   const [idx, setIdx] = useState(-1);
   const [draft, setDraft] = useState("");
@@ -196,10 +221,10 @@ function CommandBar() {
       <input
         className="mono cmd-input"
         value={value}
-        placeholder="Run a command in the shell…"
+        placeholder={t("shell.placeholder")}
         spellCheck={false}
         autoCapitalize="off"
-        aria-label="Shell command"
+        aria-label={t("shell.command")}
         data-testid="shell-command"
         onChange={(e) => {
           setValue(e.target.value);
@@ -216,7 +241,7 @@ function CommandBar() {
           }
         }}
       />
-      <button className="btn btn-icon btn-bare" aria-label="Command history" title="History" onClick={() => setOpen(!open)} disabled={history.length === 0} data-testid="history-button">
+      <button className="btn btn-icon btn-bare" aria-label={t("shell.history")} title={t("shell.historyTitle")} onClick={() => setOpen(!open)} disabled={history.length === 0} data-testid="history-button">
         <IconHistory />
       </button>
       {open && (
@@ -244,6 +269,7 @@ function TerminalPanel() {
   const activeTab = useApp((s) => s.activeTab);
   const current = tabs.find((t) => t.id === activeTab);
   const workingDir = useApp((s) => s.workingDir());
+  const t = useT();
   const { restartShell, chooseProject } = useApp.getState();
 
   return (
@@ -256,10 +282,10 @@ function TerminalPanel() {
         {tabs.length === 0 && (
           <div className="term-empty">
             <IconTerminal size={28} />
-            <p>{workingDir ? "Starting a shell…" : "Open a project folder to start a terminal."}</p>
+            <p>{workingDir ? t("term.starting") : t("term.openFirst")}</p>
             {!workingDir && (
               <button className="btn btn-primary" onClick={() => void chooseProject()}>
-                Open folder…
+                {t("project.openFolder")}
               </button>
             )}
           </div>
@@ -267,11 +293,12 @@ function TerminalPanel() {
         {current && !current.alive && (
           <div className="term-ended" data-testid="term-ended">
             <span>
-              {current.kind === "server" ? "Server" : "Shell"} session ended{current.exitCode !== null ? ` (exit code ${current.exitCode})` : ""}.
+              {current.kind === "server" ? t("term.endedServer") : t("term.endedShell")}
+              {current.exitCode !== null ? ` ${t("term.exitCode", { code: current.exitCode })}` : ""}.
             </span>
             {current.kind === "shell" && (
               <button className="btn btn-small" onClick={() => void restartShell(current.id)}>
-                Restart shell
+                {t("term.restartShell")}
               </button>
             )}
           </div>

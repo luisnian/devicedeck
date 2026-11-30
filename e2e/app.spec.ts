@@ -196,3 +196,126 @@ test("toolbar Fit label matches the frame scale", async ({ page }) => {
   const caption = await page.getByTestId("caption-dims-0").innerText();
   expect(label.match(/(\d+)%/)![1]).toBe(caption.match(/(\d+)%\s*$/)![1]);
 });
+
+test.describe("project profiles", () => {
+  const seed = async (page: Page, extra: Record<string, unknown> = {}) => {
+    await page.addInitScript((e) => {
+      if (localStorage.getItem("pdi-mock-settings")) return;
+      const layoutA = {
+        devices: { count: 2, slots: [{ deviceId: "macbook-pro-16", orientation: "landscape", zoom: "fit" }, { deviceId: "ipad-pro-11", orientation: "portrait", zoom: 0.5 }, { deviceId: "iphone-12", orientation: "portrait", zoom: "fit" }] },
+        preview: { safeAreaOverlay: true, systemUi: true, touch: false, geo: { enabled: false, lat: 43.32, lon: -1.98, label: "La Concha" } },
+      };
+      localStorage.setItem(
+        "pdi-mock-settings",
+        JSON.stringify({
+          version: 1,
+          projects: {
+            activePath: null,
+            recent: [
+              { path: "/work/planner", name: "planner", command: "npm run dev", lastOpened: 2, layout: layoutA },
+              { path: "/work/pdi", name: "pdi", command: "npm run dev", lastOpened: 1 },
+            ],
+          },
+          ...(e as object),
+        }),
+      );
+    }, extra);
+  };
+  const openRecent = async (page: Page, name: string) => {
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("recent-project").filter({ hasText: name }).click();
+    await expect(page.getByTestId("project-name")).toHaveText(name);
+  };
+
+  test("restores each project's own device layout", async ({ page }) => {
+    await seed(page);
+    await open(page);
+    await openRecent(page, "planner");
+    await expect(page.getByTestId("layout-2")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("caption-name-0")).toHaveText("MacBook Pro 16-inch");
+    await expect(page.getByTestId("caption-name-1")).toHaveText("iPad Pro 11-inch");
+    await openRecent(page, "pdi");
+    await page.getByTestId("layout-1").click();
+    await expect(page.getByTestId("layout-1")).toHaveAttribute("aria-pressed", "true");
+    await openRecent(page, "planner");
+    await expect(page.getByTestId("layout-2")).toHaveAttribute("aria-pressed", "true");
+    await openRecent(page, "pdi");
+    await expect(page.getByTestId("layout-1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a running server survives switching projects", async ({ page }) => {
+    await seed(page);
+    await open(page);
+    await openRecent(page, "planner");
+    await page.getByTestId("server-start").click();
+    await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
+
+    await openRecent(page, "pdi"); // no confirmation dialog, nothing is stopped
+    await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+    await expect(status(page)).toHaveAttribute("data-status", "idle");
+    await page.getByTestId("project-button").click();
+    await expect(page.getByTestId("recent-project").filter({ hasText: "planner" }).getByTestId("project-dot")).toHaveAttribute("data-status", "running");
+    await page.keyboard.press("Escape");
+
+    await openRecent(page, "planner");
+    await expect(status(page)).toHaveAttribute("data-status", "running");
+    await expect(page.getByTestId("tab-server")).toHaveCount(1);
+    await expect(page.getByTestId("url-input")).toHaveValue(fixture.url.replace(/\/$/, "") + "/");
+  });
+
+  test("stopping a background project closes its terminals", async ({ page }) => {
+    await seed(page);
+    await open(page);
+    await openRecent(page, "planner");
+    await page.getByTestId("server-start").click();
+    await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
+    await openRecent(page, "pdi");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("stop-background").click();
+    await expect(page.getByTestId("stop-background")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await openRecent(page, "planner");
+    await expect(status(page)).toHaveAttribute("data-status", "idle");
+  });
+
+  test("auto-start launches the server when the project opens", async ({ page }) => {
+    await seed(page);
+    await open(page);
+    await openRecent(page, "pdi");
+    await page.getByTestId("project-button").click();
+    await page.getByTestId("autostart").check();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"autoStart":true');
+    // A fresh launch starts the server on its own.
+    await page.reload();
+    await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+    await expect(status(page)).toHaveAttribute("data-status", "running", { timeout: 10000 });
+  });
+});
+
+test.describe("language", () => {
+  test("Spanish UI, switchable from settings and remembered", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("server-start")).toContainText("Start");
+    await page.getByTestId("open-settings").click();
+    await page.getByTestId("setting-language").selectOption("es");
+    await expect(page.getByTestId("settings-dialog")).toContainText("Ajustes");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("server-start")).toContainText("Iniciar");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("pdi-mock-settings") ?? "")).toContain('"language":"es"');
+    await expect(page.getByTestId("preview-empty")).toContainText("Aún no hay vista previa");
+    await page.reload();
+    await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+    await expect(page.getByTestId("server-start")).toContainText("Iniciar");
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  });
+
+  test("automatic follows the browser language", async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: "es-ES" });
+    const page = await ctx.newPage();
+    await page.goto(`/?devUrl=${encodeURIComponent(fixture.url)}`);
+    await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+    await expect(page.getByTestId("server-start")).toContainText("Iniciar");
+    await ctx.close();
+  });
+});

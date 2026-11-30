@@ -44,3 +44,9 @@ See [docs/TESTING.md](docs/TESTING.md) for the manual checklist, [docs/BUILD.md]
 - The frontend can only call a fixed set of typed Tauri commands. It never supplies an executable path (shells are a fixed enum) and there is no “run arbitrary command” bridge beyond the PTY you type into.
 - The preview proxy listens on `127.0.0.1` only, targets loopback/private hosts by default, and **never disables web security**.
 - Everything is stored locally in the app’s config directory (`settings.json`).
+
+## Perfiles por proyecto e idioma
+
+- **Perfil por proyecto.** Cada proyecto recuerda su comando, nº de dispositivos (1–3), dispositivo, orientación, zoom, ventana del Mac, ubicación simulada y los interruptores de vista previa. Al abrirlo desde *Proyectos recientes* se restaura todo de un clic. Opción «Arrancar el servidor al abrir este proyecto».
+- **Varios servidores a la vez.** Cambiar de proyecto ya no detiene nada: los terminales y el servidor del proyecto anterior siguen en segundo plano (punto verde en el menú) y al volver recuperas su terminal y su URL. El botón ■ del menú los cierra.
+- **Idioma.** Español e inglés; *Ajustes → Idioma* (Automático sigue al sistema).

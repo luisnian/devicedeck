@@ -1,11 +1,13 @@
 import { useEffect } from "react";
+import { useT } from "../i18n/index";
 import { useApp } from "../state/app";
 import { IconX } from "./Icons";
-import type { ShellChoice } from "../state/settings";
+import type { Language, ShellChoice } from "../state/settings";
 
 export function Toasts() {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismissToast);
+  const tt = useT();
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (
@@ -16,7 +18,7 @@ export function Toasts() {
               {t.action.label}
             </button>
           )}
-          <button className="btn btn-icon btn-bare" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
+          <button className="btn btn-icon btn-bare" aria-label={tt("common.dismiss")} onClick={() => dismiss(t.id)}>
             <IconX size={12} />
           </button>
         </div>
@@ -28,6 +30,7 @@ export function Toasts() {
 export function ConfirmDialog() {
   const req = useApp((s) => s.confirmRequest);
   const resolve = useApp((s) => s.resolveConfirm);
+  const t = useT();
   useEffect(() => {
     if (!req) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && resolve(false);
@@ -42,7 +45,7 @@ export function ConfirmDialog() {
         <p>{req.body}</p>
         <div className="dialog-actions">
           <button className="btn" onClick={() => resolve(false)} data-testid="confirm-cancel">
-            Cancel
+            {t("common.cancel")}
           </button>
           <button className={`btn ${req.danger ? "btn-danger" : "btn-primary"}`} autoFocus onClick={() => resolve(true)} data-testid="confirm-ok">
             {req.confirmLabel}
@@ -60,6 +63,7 @@ export function SettingsDialog() {
   const shells = useApp((s) => s.shells);
   const info = useApp((s) => s.info);
   const update = useApp((s) => s.update);
+  const t = useT();
   const { chooseDefaultDir } = useApp.getState();
 
   useEffect(() => {
@@ -72,18 +76,30 @@ export function SettingsDialog() {
 
   return (
     <div className="scrim" onMouseDown={() => setOpen(false)}>
-      <div className="dialog dialog-wide" role="dialog" aria-modal="true" aria-label="Settings" onMouseDown={(e) => e.stopPropagation()} data-testid="settings-dialog">
+      <div className="dialog dialog-wide" role="dialog" aria-modal="true" aria-label={t("settings.title")} onMouseDown={(e) => e.stopPropagation()} data-testid="settings-dialog">
         <header className="dialog-head">
-          <h2>Settings</h2>
-          <button className="btn btn-icon btn-bare" aria-label="Close settings" onClick={() => setOpen(false)}>
+          <h2>{t("settings.title")}</h2>
+          <button className="btn btn-icon btn-bare" aria-label={t("settings.close")} onClick={() => setOpen(false)}>
             <IconX />
           </button>
         </header>
 
         <section>
-          <h3>Terminal</h3>
+          <h3>{t("settings.language")}</h3>
           <label className="field">
-            <span>Shell (applies to new sessions)</span>
+            <span>{t("settings.languageHint")}</span>
+            <select value={settings.language} onChange={(e) => update((s) => void (s.language = e.target.value as Language))} data-testid="setting-language">
+              <option value="auto">{t("settings.langAuto")}</option>
+              <option value="es">Español</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </section>
+
+        <section>
+          <h3>{t("settings.terminal")}</h3>
+          <label className="field">
+            <span>{t("settings.shell")}</span>
             <select
               value={settings.terminal.shell}
               onChange={(e) => update((s) => void (s.terminal.shell = e.target.value as ShellChoice))}
@@ -92,13 +108,13 @@ export function SettingsDialog() {
               {shells.map((s) => (
                 <option key={s.id} value={s.id} disabled={!s.available}>
                   {s.label}
-                  {s.available ? "" : " (not found)"}
+                  {s.available ? "" : ` ${t("settings.notFound")}`}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Font size · {settings.terminal.fontSize}px</span>
+            <span>{t("settings.fontSize", { px: settings.terminal.fontSize })}</span>
             <input
               type="range"
               min={10}
@@ -113,12 +129,12 @@ export function SettingsDialog() {
             />
           </label>
           <p className="hint">
-            Commands typed in the terminal run with your operating-system user’s permissions, exactly like Terminal.app or PowerShell. Only run commands you trust.
+            {t("settings.terminalHint")}
           </p>
         </section>
 
         <section>
-          <h3>Preview</h3>
+          <h3>{t("settings.preview")}</h3>
           <label className="field field-row">
             <input
               type="radio"
@@ -128,7 +144,7 @@ export function SettingsDialog() {
               data-testid="mode-proxy"
             />
             <span>
-              <b>Proxy (recommended)</b> — safe-area simulation, touch emulation, per-device User-Agent, screenshots and navigation state. Local http/https dev servers by default (self-signed certificates accepted); never disables web security.
+              <b>{t("settings.proxyTitle")}</b> — {t("settings.proxyBody")}
             </span>
           </label>
           <label className="field field-row">
@@ -140,7 +156,7 @@ export function SettingsDialog() {
               data-testid="mode-direct"
             />
             <span>
-              <b>Direct</b> — loads the URL as-is, with no proxy. No safe-area, touch, UA, simulated location or screenshots.
+              <b>{t("settings.directTitle")}</b> — {t("settings.directBody")}
             </span>
           </label>
           <label className="field field-row">
@@ -149,39 +165,39 @@ export function SettingsDialog() {
               checked={settings.preview.allowExternal}
               onChange={(e) => update((s) => void (s.preview.allowExternal = e.target.checked))}
             />
-            <span>Allow previewing public hosts such as https://pdi.luisnietofoto.com through the proxy (traffic leaves this computer)</span>
+            <span>{t("settings.external")}</span>
           </label>
         </section>
 
         <section>
-          <h3>Folders</h3>
+          <h3>{t("settings.folders")}</h3>
           <div className="field-row">
-            <span className="grow mono small">{settings.projects.defaultDir ?? "Default working directory: home folder"}</span>
+            <span className="grow mono small">{settings.projects.defaultDir ?? t("settings.defaultDirEmpty")}</span>
             <button className="btn btn-small" onClick={() => void chooseDefaultDir()}>
-              Choose…
+              {t("settings.choose")}
             </button>
             {settings.projects.defaultDir && (
               <button className="btn btn-small" onClick={() => update((s) => void (s.projects.defaultDir = null))}>
-                Reset
+                {t("settings.reset")}
               </button>
             )}
           </div>
           <div className="field-row">
-            <span className="grow mono small">{settings.screenshots.dir ?? "Screenshots: you will be asked on first capture"}</span>
+            <span className="grow mono small">{settings.screenshots.dir ?? t("settings.shotsEmpty")}</span>
             {settings.screenshots.dir && (
               <button className="btn btn-small" onClick={() => update((s) => void (s.screenshots.dir = null))}>
-                Change next time
+                {t("settings.shotsChange")}
               </button>
             )}
           </div>
         </section>
 
         <section>
-          <h3>About</h3>
+          <h3>{t("settings.about")}</h3>
           <p className="hint">
             PDI Device Lab {info?.version} · {info?.os} {info?.arch}
             <br />
-            Local only: no accounts, analytics, telemetry or uploads.
+            {t("settings.local")}
           </p>
         </section>
       </div>

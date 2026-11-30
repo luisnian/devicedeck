@@ -13,7 +13,8 @@ import {
   setTerminalFontSize,
   writeToTerminal,
 } from "../lib/terminals";
-import { DEFAULT_COMMAND, defaultSettings, forgetRecent, normalizeSettings, upsertRecent, type RecentProject, type Settings, type SlotSettings } from "./settings";
+import { setLanguage, tr } from "../i18n/index";
+import { DEFAULT_COMMAND, defaultSettings, forgetRecent, layoutOf, normalizeSettings, upsertRecent, type RecentProject, type Settings, type SlotSettings } from "./settings";
 import { getDevice, makeCustomProfile } from "../devices/registry";
 import { screenshotFilename } from "../devices/geometry";
 import type { DeviceProfile } from "../devices/types";
@@ -62,6 +63,8 @@ interface AppState {
   tabs: TermTab[];
   activeTab: string | null;
   server: ServerState;
+  /** Contexts of other projects whose terminals and servers keep running in the background. */
+  suspended: Record<string, SuspendedProject>;
 
   previewUrl: string | null;
   urlSource: "detected" | "manual" | null;
@@ -93,6 +96,9 @@ interface AppState {
   chooseDefaultDir(): Promise<void>;
   forgetProject(path: string): void;
   setProjectCommand(command: string): void;
+  setAutoStart(on: boolean): void;
+  stopBackground(path: string): Promise<void>;
+  projectStatus(path: string): ServerStatus | null;
 
   ensureShell(): Promise<void>;
   newShell(): Promise<void>;
@@ -117,11 +123,22 @@ interface AppState {
   takeScreenshots(): Promise<void>;
 }
 
+/** Everything tied to one project that must survive switching to another. */
+export interface SuspendedProject {
+  tabs: TermTab[];
+  activeTab: string | null;
+  server: ServerState;
+  previewUrl: string | null;
+  urlSource: "detected" | "manual" | null;
+  frameUrl: string | null;
+  connection: Connection;
+}
+
 let toastCounter = 1;
 let backendEvents: (() => void) | null = null;
 let saveTimer: number | null = null;
 let monitorTimer: number | null = null;
-let startWatch: number | null = null;
+const startWatches = new Map<string, number>();
 
 let initStarted = false;
 
@@ -131,35 +148,68 @@ export const useApp = create<AppState>((set, get) => {
   const persist = () => {
     if (saveTimer) window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      void backend().then((b) => b.settingsSave(get().settings).catch((e) => get().toast("error", `Could not save settings: ${e}`)));
+      void backend().then((b) => b.settingsSave(get().settings).catch((e) => get().toast("error", tr("toast.saveFailed", { error: String(e) }))));
     }, 350);
   };
 
   const patchTab = (id: string, patch: Partial<TermTab>) =>
-    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+    set((s) => {
+      const owner = suspendedOwner(id);
+      if (owner) {
+        const sus = s.suspended[owner];
+        return { suspended: { ...s.suspended, [owner]: { ...sus, tabs: sus.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) } } };
+      }
+      return { tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) };
+    });
 
-  const clearStartWatch = () => {
-    if (startWatch) window.clearInterval(startWatch);
-    startWatch = null;
+  const clearStartWatch = (sessionId?: string) => {
+    for (const [id, t] of startWatches) {
+      if (sessionId === undefined || id === sessionId) {
+        window.clearInterval(t);
+        startWatches.delete(id);
+      }
+    }
+  };
+
+  /** The server state of a session, whether its project is active or in the background. */
+  const serverOf = (sessionId: string): ServerState | null => {
+    const s = get();
+    if (s.server.sessionId === sessionId) return s.server;
+    return Object.values(s.suspended).find((x) => x.server.sessionId === sessionId)?.server ?? null;
+  };
+  const updateServerBy = (sessionId: string, fn: (srv: ServerState) => ServerState) => {
+    const s = get();
+    if (s.server.sessionId === sessionId) return set({ server: fn(s.server) });
+    for (const [path, sus] of Object.entries(s.suspended)) {
+      if (sus.server.sessionId === sessionId) return set({ suspended: { ...s.suspended, [path]: { ...sus, server: fn(sus.server) } } });
+    }
+  };
+  /** Path of the background project owning a session, if any. */
+  const suspendedOwner = (sessionId: string): string | null => {
+    for (const [path, sus] of Object.entries(get().suspended)) {
+      if (sus.tabs.some((t) => t.id === sessionId)) return path;
+    }
+    return null;
   };
 
   /** After a URL is announced, wait until it really accepts connections. */
   const watchReachable = (sessionId: string, url: string) => {
-    clearStartWatch();
+    clearStartWatch(sessionId);
     let tries = 0;
-    startWatch = window.setInterval(async () => {
-      const s = get();
-      if (s.server.sessionId !== sessionId || s.server.status !== "starting") return clearStartWatch();
+    const timer = window.setInterval(async () => {
+      if (serverOf(sessionId)?.status !== "starting") return clearStartWatch(sessionId);
       tries++;
       const ok = await (await backend()).probeUrl(url, 500);
       if (ok) {
-        clearStartWatch();
-        set((st) => ({ server: { ...st.server, status: "running", note: null }, connection: "connected" }));
+        clearStartWatch(sessionId);
+        updateServerBy(sessionId, (srv) => ({ ...srv, status: "running", note: null }));
+        if (get().server.sessionId === sessionId) set({ connection: "connected" });
       } else if (tries > 75) {
-        clearStartWatch();
-        set((st) => ({ server: { ...st.server, status: "running", note: `${url} is announced but not answering yet` } }));
+        clearStartWatch(sessionId);
+        updateServerBy(sessionId, (srv) => ({ ...srv, status: "running", note: tr("server.notAnswering", { url }) }));
       }
     }, 400);
+    startWatches.set(sessionId, timer);
   };
 
   const onPty = (e: PtyEvent) => {
@@ -170,24 +220,32 @@ export const useApp = create<AppState>((set, get) => {
     }
     if (e.type === "url") {
       if (e.kind !== "local") return;
+      const owner = suspendedOwner(e.id);
+      if (owner) {
+        // A background project announced its URL: remember it for when it is reopened.
+        set((st) => ({ suspended: { ...st.suspended, [owner]: { ...st.suspended[owner], previewUrl: e.url, urlSource: "detected" } } }));
+        if (serverOf(e.id)?.status === "starting") watchReachable(e.id, e.url);
+        return;
+      }
       const isServer = s.server.sessionId === e.id;
       const changed = s.previewUrl !== e.url;
       s.setPreviewUrl(e.url, "detected");
-      if (changed && originOf(s.previewUrl ?? "") !== originOf(e.url)) s.toast("info", `Preview connected to ${e.url}`);
+      if (changed && originOf(s.previewUrl ?? "") !== originOf(e.url)) s.toast("info", tr("toast.previewConnected", { url: e.url }));
       if (isServer && s.server.status === "starting") watchReachable(e.id, e.url);
       return;
     }
     // exit
     patchTab(e.id, { alive: false, exitCode: e.code });
-    if (s.server.sessionId === e.id) {
-      clearStartWatch();
+    if (serverOf(e.id)) {
+      clearStartWatch(e.id);
+      const background = suspendedOwner(e.id) !== null;
       if (e.stopped) {
-        set((st) => ({ server: { ...st.server, status: "idle", exitCode: e.code, note: null } }));
+        updateServerBy(e.id, (srv) => ({ ...srv, status: "idle", exitCode: e.code, note: null }));
       } else if (e.code === 0) {
-        set((st) => ({ server: { ...st.server, status: "idle", exitCode: 0, note: "The command finished" } }));
+        updateServerBy(e.id, (srv) => ({ ...srv, status: "idle", exitCode: 0, note: tr("server.finished") }));
       } else {
-        set((st) => ({ server: { ...st.server, status: "exited", exitCode: e.code, note: e.signal ? `Terminated by ${e.signal}` : null } }));
-        s.toast("error", `Dev server exited${e.code !== null ? ` with code ${e.code}` : ""}. See the Server tab.`);
+        updateServerBy(e.id, (srv) => ({ ...srv, status: "exited", exitCode: e.code, note: e.signal ? tr("server.terminated", { signal: e.signal }) : null }));
+        s.toast("error", tr(background ? "toast.bgServerExited" : "toast.serverExited", { code: e.code ?? "?" }));
       }
     }
   };
@@ -208,7 +266,8 @@ export const useApp = create<AppState>((set, get) => {
     homeDir: null,
     tabs: [],
     activeTab: null,
-    server: { status: "idle", sessionId: null, command: DEFAULT_COMMAND, exitCode: null, note: null },
+    suspended: {},
+  server: { status: "idle", sessionId: null, command: DEFAULT_COMMAND, exitCode: null, note: null },
     previewUrl: null,
     urlSource: null,
     navNonce: 0,
@@ -228,8 +287,9 @@ export const useApp = create<AppState>((set, get) => {
       const b = await backend();
       const [loaded, info, shells, home] = await Promise.all([b.settingsLoad(), b.appInfo(), b.listShells(), b.homeDir()]);
       const settings = normalizeSettings(loaded.value);
+      setLanguage(settings.language);
       set({ settings, info, shells, homeDir: home, hydrated: true });
-      if (loaded.recovered) get().toast("info", "Settings were unreadable and have been reset. The old file was kept next to it.");
+      if (loaded.recovered) get().toast("info", tr("toast.settingsReset"));
       setTerminalFontSize(settings.terminal.fontSize);
       setLinkHandler((url) => {
         const n = normalizeUserUrl(url);
@@ -256,6 +316,7 @@ export const useApp = create<AppState>((set, get) => {
       const project = get().activeProject();
       if (project) set((st) => ({ server: { ...st.server, command: project.command } }));
       await get().ensureShell();
+      if (project?.autoStart && !get().server.sessionId) void get().startServer();
 
       if (monitorTimer) window.clearInterval(monitorTimer);
       monitorTimer = window.setInterval(async () => {
@@ -269,6 +330,10 @@ export const useApp = create<AppState>((set, get) => {
     update(mutator) {
       const next = structuredClone(get().settings);
       mutator(next);
+      // The device layout is remembered per project.
+      const active = next.projects.recent.find((r) => r.path === next.projects.activePath);
+      if (active) active.layout = layoutOf(next);
+      if (next.language !== get().settings.language) setLanguage(next.language);
       set({ settings: next });
       persist();
     },
@@ -314,19 +379,31 @@ export const useApp = create<AppState>((set, get) => {
         persist();
         return;
       }
-      if (s.activeProject()?.path === dir.path && s.tabs.some((t) => t.kind === "shell" && t.alive)) return;
-      if (["starting", "running", "stopping"].includes(s.server.status)) {
-        const ok = await s.confirm({
-          title: "Switch project?",
-          body: "A dev server is running for the current project. It will be stopped.",
-          confirmLabel: "Stop server and switch",
-          danger: true,
-        });
-        if (!ok) return;
-        await get().stopServer();
+      const current = s.activeProject();
+      if (current?.path === dir.path && s.tabs.some((t) => t.kind === "shell" && t.alive)) return;
+
+      // Park the current project: its terminals and server keep running in the background.
+      if (current && (get().tabs.length > 0 || get().server.sessionId)) {
+        const cur = get();
+        set((st) => ({
+          suspended: {
+            ...st.suspended,
+            [current.path]: {
+              tabs: cur.tabs,
+              activeTab: cur.activeTab,
+              server: cur.server,
+              previewUrl: cur.previewUrl,
+              urlSource: cur.urlSource,
+              frameUrl: cur.frameUrl,
+              connection: cur.connection,
+            },
+          },
+        }));
       }
+
       const known = s.settings.projects.recent.find((p) => p.path === dir.path);
       const project: RecentProject = {
+        ...(known ?? {}),
         path: dir.path,
         name: dir.name,
         command: known?.command ?? dir.suggestedCommand ?? DEFAULT_COMMAND,
@@ -335,12 +412,24 @@ export const useApp = create<AppState>((set, get) => {
       get().update((st) => {
         st.projects.recent = upsertRecent(st.projects.recent, project);
         st.projects.activePath = project.path;
+        // Restore the saved layout of this project.
+        if (project.layout) {
+          st.devices = structuredClone(project.layout.devices);
+          Object.assign(st.preview, structuredClone(project.layout.preview));
+        }
       });
-      // Fresh context for the new project.
-      for (const t of get().tabs) {
-        await b.ptyClose(t.id).catch(() => {});
-        disposeTerminal(t.id);
+
+      const back = get().suspended[project.path];
+      if (back) {
+        set((st) => {
+          const { [project.path]: _gone, ...rest } = st.suspended;
+          return { suspended: rest, tabs: back.tabs, activeTab: back.activeTab, server: back.server, previewUrl: back.previewUrl, urlSource: back.urlSource, frameUrl: back.frameUrl, connection: back.connection };
+        });
+        if (back.server.status === "starting" && back.previewUrl && back.server.sessionId) watchReachable(back.server.sessionId, back.previewUrl);
+        if (back.server.status === "running" && back.previewUrl) set((st) => ({ navNonce: st.navNonce + 1 }));
+        return;
       }
+
       set({
         tabs: [],
         activeTab: null,
@@ -353,8 +442,33 @@ export const useApp = create<AppState>((set, get) => {
       try {
         await spawnShell(project.path);
       } catch (e) {
-        get().toast("error", `Could not start a shell: ${e}`);
+        get().toast("error", tr("toast.shellFailed", { error: String(e) }));
       }
+      if (project.autoStart) void get().startServer();
+    },
+    setAutoStart(on) {
+      get().update((st) => {
+        const p = st.projects.recent.find((r) => r.path === st.projects.activePath);
+        if (p) p.autoStart = on || undefined;
+      });
+    },
+    projectStatus(path) {
+      const s = get();
+      if (s.settings.projects.activePath === path) return s.server.sessionId ? s.server.status : null;
+      return s.suspended[path]?.server.sessionId ? s.suspended[path].server.status : null;
+    },
+    async stopBackground(path) {
+      const sus = get().suspended[path];
+      if (!sus) return;
+      const b = await backend();
+      for (const t of sus.tabs) {
+        await b.ptyClose(t.id).catch(() => {});
+        disposeTerminal(t.id);
+      }
+      set((st) => {
+        const { [path]: _gone, ...rest } = st.suspended;
+        return { suspended: rest };
+      });
     },
     async chooseProject() {
       const b = await backend();
@@ -367,6 +481,7 @@ export const useApp = create<AppState>((set, get) => {
       if (dir) get().update((s) => void (s.projects.defaultDir = dir));
     },
     forgetProject(path) {
+      void get().stopBackground(path);
       get().update((s) => {
         s.projects.recent = forgetRecent(s.projects.recent, path);
         if (s.projects.activePath === path) s.projects.activePath = null;
@@ -386,7 +501,7 @@ export const useApp = create<AppState>((set, get) => {
       try {
         await spawnShell(cwd);
       } catch (e) {
-        s.toast("error", `Could not start a shell: ${e}`);
+        s.toast("error", tr("toast.shellFailed", { error: String(e) }));
       }
     },
     async newShell() {
@@ -395,7 +510,7 @@ export const useApp = create<AppState>((set, get) => {
       try {
         await spawnShell(cwd);
       } catch (e) {
-        get().toast("error", `Could not start a shell: ${e}`);
+        get().toast("error", tr("toast.shellFailed", { error: String(e) }));
       }
     },
     async restartShell(id) {
@@ -436,7 +551,7 @@ export const useApp = create<AppState>((set, get) => {
     async runInShell(command) {
       const s = get();
       const shell = s.tabs.find((t) => t.id === s.activeTab && t.kind === "shell" && t.alive) ?? s.tabs.find((t) => t.kind === "shell" && t.alive);
-      if (!shell) return s.toast("error", "There is no running shell. Open one with +.");
+      if (!shell) return s.toast("error", tr("toast.noShell"));
       const b = await backend();
       get().update((st) => void (st.terminal.history = pushHistory(st.terminal.history, command)));
       set({ activeTab: shell.id });
@@ -448,24 +563,24 @@ export const useApp = create<AppState>((set, get) => {
       const s = get();
       if (["starting", "running", "stopping"].includes(s.server.status)) return;
       const command = (commandOverride ?? s.server.command).trim();
-      if (!command) return s.toast("error", "Enter a command to start, for example “npm run dev”.");
+      if (!command) return s.toast("error", tr("toast.noCommand"));
       const cwd = s.workingDir();
-      if (!cwd) return s.toast("error", "Open a project folder first.");
+      if (!cwd) return s.toast("error", tr("toast.noProject"));
       const b = await backend();
 
       if (/^(npm|pnpm|yarn|bun)\b/.test(command)) {
         const d = await b.projectDescribe(cwd).catch(() => null);
         if (d && !d.hasPackageJson) {
-          return s.toast("error", `No package.json in ${cwd}. If the app lives in a subfolder, open that folder instead.`);
+          return s.toast("error", tr("toast.noPackage", { cwd }));
         }
       }
 
       const port = extractPort(command);
       if (port && (await b.portInUse(port))) {
         const ok = await s.confirm({
-          title: `Port ${port} is already in use`,
-          body: "Another process is listening on that port. Starting here will probably fail, or the server will pick another port. Start anyway?",
-          confirmLabel: "Start anyway",
+          title: tr("dlg.portTitle", { port }),
+          body: tr("dlg.portBody"),
+          confirmLabel: tr("dlg.portOk"),
         });
         if (!ok) return;
       }
@@ -495,25 +610,25 @@ export const useApp = create<AppState>((set, get) => {
         window.setTimeout(() => {
           const cur = get().server;
           if (cur.sessionId === info.id && cur.status === "starting") {
-            clearStartWatch();
-            set((st) => ({ server: { ...st.server, status: "running", note: "No URL detected yet. Enter it manually in the address bar." } }));
+            clearStartWatch(info.id);
+            set((st) => ({ server: { ...st.server, status: "running", note: tr("server.noUrl") } }));
           }
         }, 7000);
       } catch (e) {
         set((st) => ({ server: { ...st.server, status: "failed", note: String(e) } }));
-        get().toast("error", `Could not start the server: ${e}`);
+        get().toast("error", tr("toast.startFailed", { error: String(e) }));
       }
     },
     async stopServer() {
       const { server } = get();
       if (!server.sessionId || !["starting", "running"].includes(server.status)) return;
-      clearStartWatch();
       const id = server.sessionId;
+      clearStartWatch(id);
       set((s) => ({ server: { ...s.server, status: "stopping" } }));
       try {
         await (await backend()).ptyStop(id);
       } catch (e) {
-        get().toast("error", `Could not stop the server: ${e}`);
+        get().toast("error", tr("toast.stopFailed", { error: String(e) }));
       }
       // The exit event normally settles the state; make sure it does not hang.
       if (get().server.status === "stopping") set((s) => ({ server: { ...s.server, status: "idle", note: null } }));
@@ -535,7 +650,7 @@ export const useApp = create<AppState>((set, get) => {
     submitUrl(input) {
       const url = normalizeUserUrl(input);
       if (!url) {
-        get().toast("error", "That does not look like a web address. Try localhost:5173.");
+        get().toast("error", tr("toast.badUrl"));
         return false;
       }
       get().setPreviewUrl(url, "manual");
@@ -566,8 +681,8 @@ export const useApp = create<AppState>((set, get) => {
 
     async takeScreenshots() {
       const s = get();
-      if (s.settings.preview.mode !== "proxy") return s.toast("error", "Screenshots need Proxy preview mode. Switch it in Settings.");
-      if (!s.previewUrl) return s.toast("error", "Nothing to capture yet. Start a server or enter a URL.");
+      if (s.settings.preview.mode !== "proxy") return s.toast("error", tr("toast.shotProxy"));
+      if (!s.previewUrl) return s.toast("error", tr("toast.shotNothing"));
       const b = await backend();
       let dir = s.settings.screenshots.dir;
       if (!dir) {
@@ -589,12 +704,12 @@ export const useApp = create<AppState>((set, get) => {
           saved.push(await b.saveScreenshot(dir!, name, shot.dataUrl));
         }
       } catch (e) {
-        get().toast("error", `Screenshot failed: ${e instanceof Error ? e.message : e}`);
+        get().toast("error", tr("toast.shotFailed", { error: e instanceof Error ? e.message : String(e) }));
         if (!saved.length) return;
       }
       const first = saved[0];
-      get().toast("success", saved.length === 1 ? `Saved ${first.split(/[\\/]/).pop()}` : `Saved ${saved.length} screenshots`, {
-        label: s.info?.os === "macos" ? "Show in Finder" : "Show in folder",
+      get().toast("success", saved.length === 1 ? tr("toast.shotSaved", { name: first.split(/[\\/]/).pop() ?? "" }) : tr("toast.shotSavedN", { n: saved.length }), {
+        label: s.info?.os === "macos" ? tr("toast.showFinder") : tr("toast.showFolder"),
         run: () => void b.revealInFolder(first),
       });
     },

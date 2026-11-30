@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog, SettingsDialog, Toasts } from "./components/Dialogs";
 import { Sidebar } from "./components/Sidebar";
 import { Workspace } from "./components/Workspace";
+import { useT } from "./i18n/index";
 import { useApp } from "./state/app";
 import { DEFAULT_SIDEBAR_RATIO, clampSidebarRatio } from "./state/settings";
 
@@ -13,6 +14,7 @@ export default function App() {
   const ratio = useApp((s) => s.settings.layout.sidebarRatio);
   const os = useApp((s) => s.info?.os);
   const update = useApp((s) => s.update);
+  const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
 
@@ -84,7 +86,7 @@ export default function App() {
         aria-valuenow={Math.round(effective * 100)}
         aria-valuemin={20}
         aria-valuemax={60}
-        aria-label="Resize terminal panel"
+        aria-label={t("app.resizePanel")}
         tabIndex={0}
         data-testid="divider"
         onPointerDown={onPointerDown}

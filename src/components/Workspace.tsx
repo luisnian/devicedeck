@@ -23,6 +23,7 @@ import { centerWindow, desktopArea, windowPresets } from "../devices/window";
 import { getBackend } from "../lib/bridge";
 import { postToAll } from "../lib/previewBus";
 import { shortUrl } from "../lib/url";
+import { useT } from "../i18n/index";
 import { useApp } from "../state/app";
 import { DeviceFrame } from "./DeviceFrame";
 import {
@@ -48,9 +49,10 @@ import {
 import { PreviewFrame } from "./PreviewFrame";
 
 function Badge({ profile }: { profile: DeviceProfile }) {
+  const t = useT();
   return (
     <span className={`badge badge-${profile.status}`} title={profile.note} data-testid="spec-badge">
-      {profile.status === "verified" ? "Verified" : "Concept"}
+      {profile.status === "verified" ? t("badge.verified") : t("badge.concept")}
     </span>
   );
 }
@@ -62,6 +64,7 @@ function DevicePicker({ index }: { index: number }) {
   const update = useApp((s) => s.update);
   const slotProfile = useApp((s) => s.slotProfile);
   const profile = slotProfile(index);
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
@@ -105,11 +108,11 @@ function DevicePicker({ index }: { index: number }) {
               ))}
             </div>
           ))}
-          <div className="menu-heading">Custom (concept)</div>
+          <div className="menu-heading">{t("device.customConcept")}</div>
           <div className="custom-device">
             {(["width", "height", "dpr"] as const).map((k) => (
               <label key={k}>
-                <span>{k === "dpr" ? "DPR" : k === "width" ? "W (pt)" : "H (pt)"}</span>
+                <span>{k === "dpr" ? "DPR" : k === "width" ? t("device.w") : t("device.h")}</span>
                 <input
                   type="number"
                   value={custom[k]}
@@ -132,10 +135,10 @@ function DevicePicker({ index }: { index: number }) {
               }}
               data-testid="custom-apply"
             >
-              Use
+              {t("device.use")}
             </button>
           </div>
-          <p className="menu-note">Custom sizes are never presented as Apple specifications.</p>
+          <p className="menu-note">{t("device.customNote")}</p>
         </div>
       )}
     </div>
@@ -150,25 +153,26 @@ function ZoomControl({ index, scale }: { index: number; scale: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
+  const t = useT();
   const set = (z: "fit" | number) => update((s) => void (s.devices.slots[index].zoom = z));
   const current = zoom === "fit" ? scale : zoom;
 
   return (
     <div className="zoom" ref={ref}>
-      <button className="btn btn-icon" aria-label="Zoom out" onClick={() => set(stepZoom(current, -1))} data-testid={`zoom-out-${index}`}>
+      <button className="btn btn-icon" aria-label={t("zoom.out")} onClick={() => set(stepZoom(current, -1))} data-testid={`zoom-out-${index}`}>
         −
       </button>
       <button className="btn btn-select zoom-value" onClick={() => setOpen(!open)} data-testid={`zoom-value-${index}`}>
         {zoomLabel(zoom, scale)}
         <IconChevron size={12} />
       </button>
-      <button className="btn btn-icon" aria-label="Zoom in" onClick={() => set(stepZoom(current, 1))} data-testid={`zoom-in-${index}`}>
+      <button className="btn btn-icon" aria-label={t("zoom.in")} onClick={() => set(stepZoom(current, 1))} data-testid={`zoom-in-${index}`}>
         +
       </button>
       {open && (
         <div className="popover zoom-menu">
           <button className={`menu-item ${zoom === "fit" ? "is-active" : ""}`} onClick={() => (set("fit"), setOpen(false))} data-testid="zoom-fit">
-            Fit to window
+            {t("zoom.fit")}
           </button>
           {ZOOM_PRESETS.map((z) => (
             <button key={z} className={`menu-item ${zoom === z ? "is-active" : ""}`} onClick={() => (set(z), setOpen(false))} data-testid={`zoom-${z * 100}`}>
@@ -176,7 +180,7 @@ function ZoomControl({ index, scale }: { index: number; scale: number }) {
             </button>
           ))}
           <label className="zoom-custom">
-            <span>Custom</span>
+            <span>{t("zoom.custom")}</span>
             <input
               type="number"
               min={MIN_ZOOM * 100}
@@ -206,6 +210,7 @@ function WindowControl({ index }: { index: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
+  const t = useT();
   const [cw, setCw] = useState("1280");
   const [ch, setCh] = useState("800");
   if (profile.family !== "mac") return null;
@@ -219,7 +224,7 @@ function WindowControl({ index }: { index: number }) {
     <div className="popover-host" ref={ref}>
       <button className="btn btn-select" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} data-testid={`window-button-${index}`}>
         <IconLaptop />
-        <span className="btn-label">{win ? `Window ${win.w}×${win.h}` : "Full screen"}</span>
+        <span className="btn-label">{win ? t("window.label", { w: win.w, h: win.h }) : t("window.full")}</span>
         <IconChevron size={12} />
       </button>
       {open && (
@@ -232,12 +237,12 @@ function WindowControl({ index }: { index: number }) {
             }}
             data-testid="window-fullscreen"
           >
-            <span className="menu-main">Full screen</span>
+            <span className="menu-main">{t("window.full")}</span>
             <span className="menu-sub">
               {screen.width}×{screen.height}
             </span>
           </button>
-          <div className="menu-heading">Window</div>
+          <div className="menu-heading">{t("window.heading")}</div>
           {windowPresets(screen).map((p) => (
             <button key={p.label} className="menu-item" onClick={() => set(p.w, p.h)} data-testid={`window-preset-${p.w}x${p.h}`}>
               <span className="menu-main">{p.label}</span>
@@ -246,22 +251,22 @@ function WindowControl({ index }: { index: number }) {
               </span>
             </button>
           ))}
-          <div className="menu-heading">Custom content size</div>
+          <div className="menu-heading">{t("window.customSize")}</div>
           <div className="custom-device">
             <label>
-              <span>W (pt)</span>
+              <span>{t("device.w")}</span>
               <input type="number" value={cw} onChange={(e) => setCw(e.target.value)} data-testid="window-w" />
             </label>
             <label>
-              <span>H (pt)</span>
+              <span>{t("device.h")}</span>
               <input type="number" value={ch} onChange={(e) => setCh(e.target.value)} data-testid="window-h" />
             </label>
             <button className="btn btn-small" disabled={!(Number(cw) > 0 && Number(ch) > 0)} onClick={() => set(Number(cw), Number(ch))} data-testid="window-apply">
-              Apply
+              {t("common.apply")}
             </button>
           </div>
           <p className="menu-note">
-            Drag the title bar to move, any edge to resize. Largest content box: {maxContent.width}×{maxContent.height}. Menu bar and title bar are approximations.
+            {t("window.note", { w: maxContent.width, h: maxContent.height })}
           </p>
         </div>
       )}
@@ -273,14 +278,15 @@ function SlotControls({ index, scale }: { index: number; scale: number }) {
   const orientation = useApp((s) => s.settings.devices.slots[index].orientation);
   const fixed = useApp((s) => !!s.slotProfile(index).fixedOrientation);
   const update = useApp((s) => s.update);
+  const t = useT();
   return (
     <div className="slot-controls">
       <DevicePicker index={index} />
       <button
         className="btn btn-icon"
         disabled={fixed}
-        aria-label={fixed ? "Laptops have a fixed orientation" : `Orientation: ${orientation}. Click to rotate`}
-        title={fixed ? "Laptops have a fixed orientation" : `Rotate (${orientation})`}
+        aria-label={fixed ? t("orient.fixed") : t("orient.aria", { o: t(orientation === "portrait" ? "orient.portrait" : "orient.landscape") })}
+        title={fixed ? t("orient.fixed") : t("orient.rotate", { o: t(orientation === "portrait" ? "orient.portrait" : "orient.landscape") })}
         onClick={() => update((s) => void (s.devices.slots[index].orientation = toggleOrientation(s.devices.slots[index].orientation)))}
         data-testid={`orientation-${index}`}
       >
@@ -301,6 +307,7 @@ function SlotView({ index }: { index: number }) {
   const showUi = useApp((s) => s.settings.preview.systemUi);
   const cover = useApp((s) => s.coverBySlot[`slot-${index}`]);
   const profile = useApp((s) => s.slotProfile(index));
+  const t = useT();
   const [infoOpen, setInfoOpen] = useState(false);
   const infoRef = useRef<HTMLDivElement>(null);
   useClickOutside(infoRef, () => setInfoOpen(false), infoOpen);
@@ -329,7 +336,7 @@ function SlotView({ index }: { index: number }) {
               screen={layout.viewport}
               win={profile.family === "mac" ? (slot.window ?? null) : null}
               scale={scale}
-              title={project ?? "App"}
+              title={project ?? t("window.appTitle")}
               onChange={(w) => update((s) => void (s.devices.slots[index].window = w))}
             >
               <PreviewFrame slotId={`slot-${index}`} profile={profile} orientation={slot.orientation} />
@@ -341,18 +348,18 @@ function SlotView({ index }: { index: number }) {
         <div className="caption-main" ref={infoRef}>
           <strong data-testid={`caption-name-${index}`}>{profile.name}</strong>
           <Badge profile={profile} />
-          <button className="btn btn-icon btn-bare" aria-label="About this device profile" onClick={() => setInfoOpen(!infoOpen)} data-testid={`info-${index}`}>
+          <button className="btn btn-icon btn-bare" aria-label={t("device.about")} onClick={() => setInfoOpen(!infoOpen)} data-testid={`info-${index}`}>
             <IconInfo size={14} />
           </button>
           {infoOpen && <SpecPopover profile={profile} orientation={slot.orientation} />}
         </div>
         <div className="caption-dims" data-testid={`caption-dims-${index}`}>
-          {profile.family === "mac" && slot.window ? `Window ${slot.window.w}×${slot.window.h} pt · screen ` : ""}
-          {describeDisplay(profile, slot.orientation)} · {profile.fixedOrientation ? "landscape" : slot.orientation} · {Math.round(scale * 100)}%
+          {profile.family === "mac" && slot.window ? `${t("caption.window", { w: slot.window.w, h: slot.window.h })} · ${t("caption.screen")} ` : ""}
+          {describeDisplay(profile, slot.orientation)} · {t(profile.fixedOrientation || slot.orientation === "landscape" ? "orient.landscape" : "orient.portrait")} · {Math.round(scale * 100)}%
         </div>
         {showSafe && (
           <div className="legend">
-            <i className="lg lg-frame" /> Frame <i className="lg lg-viewport" /> CSS viewport <i className="lg lg-safe" /> Safe area
+            <i className="lg lg-frame" /> {t("legend.frame")} <i className="lg lg-viewport" /> {t("legend.viewport")} <i className="lg lg-safe" /> {t("legend.safe")}
           </div>
         )}
       </footer>
@@ -361,7 +368,8 @@ function SlotView({ index }: { index: number }) {
 }
 
 function SpecPopover({ profile, orientation }: { profile: DeviceProfile; orientation: "portrait" | "landscape" }) {
-  const label = { apple: "Published by Apple", derived: "Derived", approximate: "Approximation", user: "User-defined" } as const;
+  const t = useT();
+  const label = { apple: t("prov.apple"), derived: t("prov.derived"), approximate: t("prov.approximate"), user: t("prov.user") } as const;
   const sa = profile.safeArea[orientation];
   const backend = () => getBackend();
   return (
@@ -370,19 +378,19 @@ function SpecPopover({ profile, orientation }: { profile: DeviceProfile; orienta
         {profile.name} <Badge profile={profile} />
       </div>
       <dl>
-        <dt>Display (px)</dt>
+        <dt>{t("spec.display")}</dt>
         <dd>
           {profile.display.pixelWidth}×{profile.display.pixelHeight} · {label[profile.display.provenance.resolution]}
         </dd>
-        <dt>CSS viewport</dt>
+        <dt>{t("spec.viewport")}</dt>
         <dd>
           {profile.display.widthPt}×{profile.display.heightPt} @{profile.display.dpr}x · {label[profile.display.provenance.viewport]}
         </dd>
-        <dt>Safe area ({orientation})</dt>
+        <dt>{t("spec.safeArea", { o: t(orientation === "portrait" ? "orient.portrait" : "orient.landscape") })}</dt>
         <dd>
           T{sa.top} R{sa.right} B{sa.bottom} L{sa.left} · {label[profile.safeArea.provenance]}
         </dd>
-        <dt>Frame & buttons</dt>
+        <dt>{t("spec.frame")}</dt>
         <dd>{label[profile.frame.provenance]}</dd>
       </dl>
       <p className="spec-note">{profile.note}</p>
@@ -412,22 +420,23 @@ function UrlBar() {
   const loading = useApp((s) => Object.values(s.loadingSlots).some(Boolean));
   const submitUrl = useApp((s) => s.submitUrl);
   const reloadAll = useApp((s) => s.reloadAll);
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const shown = frameUrl ?? previewUrl ?? "";
 
   const status =
     !previewUrl ? "idle" : connection === "connected" ? "connected" : connection === "unreachable" ? "unreachable" : "connecting";
-  const statusText = { idle: "No preview", connected: "Connected", unreachable: "Unreachable", connecting: "Connecting…" }[status];
+  const statusText = { idle: t("conn.idle"), connected: t("conn.connected"), unreachable: t("conn.unreachable"), connecting: t("conn.connecting") }[status];
 
   return (
     <div className="urlbar">
-      <button className="btn btn-icon" aria-label="Back" disabled={!frameNav.canGoBack} onClick={() => postToAll({ type: "back" })} data-testid="nav-back">
+      <button className="btn btn-icon" aria-label={t("nav.back")} disabled={!frameNav.canGoBack} onClick={() => postToAll({ type: "back" })} data-testid="nav-back">
         <IconBack />
       </button>
-      <button className="btn btn-icon" aria-label="Forward" disabled={!frameNav.canGoForward} onClick={() => postToAll({ type: "forward" })} data-testid="nav-forward">
+      <button className="btn btn-icon" aria-label={t("nav.forward")} disabled={!frameNav.canGoForward} onClick={() => postToAll({ type: "forward" })} data-testid="nav-forward">
         <IconForward />
       </button>
-      <button className="btn btn-icon" aria-label="Reload" disabled={!previewUrl} onClick={reloadAll} title="Reload all previews (⌘R)" data-testid="nav-reload">
+      <button className="btn btn-icon" aria-label={t("nav.reload")} disabled={!previewUrl} onClick={reloadAll} title={t("nav.reloadAll")} data-testid="nav-reload">
         <IconReload />
       </button>
       <form
@@ -447,7 +456,7 @@ function UrlBar() {
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => setDraft(null)}
-          aria-label="Preview address"
+          aria-label={t("nav.address")}
           data-testid="url-input"
         />
         {loading && <span className="spinner" data-testid="url-loading" />}
@@ -473,6 +482,7 @@ function GeoControl() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
+  const t = useT();
   const [lat, setLat] = useState(String(geo.lat));
   const [lon, setLon] = useState(String(geo.lon));
   const valid = (v: string, lim: number) => v.trim() !== "" && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= lim;
@@ -489,8 +499,8 @@ function GeoControl() {
       <button
         className={`btn btn-icon ${geo.enabled ? "is-on" : ""}`}
         aria-pressed={geo.enabled}
-        aria-label="Simulated location"
-        title={geo.enabled ? `Simulated location: ${geo.label}` : "Simulate location (GPS)"}
+        aria-label={t("geo.aria")}
+        title={geo.enabled ? t("geo.on", { label: geo.label }) : t("geo.off")}
         onClick={() => setOpen(!open)}
         data-testid="geo-button"
       >
@@ -505,10 +515,10 @@ function GeoControl() {
               onChange={(e) => update((s) => void (s.preview.geo.enabled = e.target.checked))}
               data-testid="geo-enabled"
             />
-            <span>Simulate location</span>
+            <span>{t("geo.simulate")}</span>
           </label>
-          <p className="menu-note">Pages calling <code>navigator.geolocation</code> get this position, with no permission prompt. Needs Proxy mode.</p>
-          <div className="menu-heading">Places</div>
+          <p className="menu-note">{t("geo.note")}</p>
+          <div className="menu-heading">{t("geo.places")}</div>
           {GEO_PRESETS.map((p) => (
             <button
               key={p.label}
@@ -522,23 +532,23 @@ function GeoControl() {
               </span>
             </button>
           ))}
-          <div className="menu-heading">Custom</div>
+          <div className="menu-heading">{t("zoom.custom")}</div>
           <div className="custom-device">
             <label>
-              <span>Latitude</span>
+              <span>{t("geo.lat")}</span>
               <input value={lat} onChange={(e) => setLat(e.target.value)} inputMode="decimal" data-testid="geo-lat" />
             </label>
             <label>
-              <span>Longitude</span>
+              <span>{t("geo.lon")}</span>
               <input value={lon} onChange={(e) => setLon(e.target.value)} inputMode="decimal" data-testid="geo-lon" />
             </label>
             <button
               className="btn btn-small"
               disabled={!valid(lat, 90) || !valid(lon, 180)}
-              onClick={() => setPlace("Custom", Number(lat), Number(lon))}
+              onClick={() => setPlace(t("zoom.custom"), Number(lat), Number(lon))}
               data-testid="geo-apply"
             >
-              Apply
+              {t("common.apply")}
             </button>
           </div>
         </div>
@@ -554,19 +564,20 @@ function Toolbar({ scale0 }: { scale0: number }) {
   const setSettingsOpen = useApp((s) => s.setSettingsOpen);
   const takeScreenshots = useApp((s) => s.takeScreenshots);
   const shotDir = useApp((s) => s.settings.screenshots.dir);
+  const t = useT();
 
   return (
     <div className="toolbar" data-tauri-drag-region>
       {count === 1 && <SlotControls index={0} scale={scale0} />}
       <div className="spacer" data-tauri-drag-region />
-      <div className="seg" role="group" aria-label="Number of devices">
+      <div className="seg" role="group" aria-label={t("toolbar.count")}>
         {([1, 2, 3] as const).map((n) => (
           <button
             key={n}
             className={`seg-btn ${count === n ? "is-on" : ""}`}
             aria-pressed={count === n}
-            aria-label={`${n} device${n > 1 ? "s" : ""}`}
-            title={n === 1 ? "Single device" : `Compare ${n} devices`}
+            aria-label={t(n === 1 ? "toolbar.device1" : "toolbar.deviceN", { n })}
+            title={n === 1 ? t("toolbar.single") : t("toolbar.compare", { n })}
             onClick={() => update((s) => void (s.devices.count = n))}
             data-testid={`layout-${n}`}
           >
@@ -574,20 +585,20 @@ function Toolbar({ scale0 }: { scale0: number }) {
           </button>
         ))}
       </div>
-      <Toggle on={preview.safeAreaOverlay} label="Show safe area" testid="toggle-safe-area" onClick={() => update((s) => void (s.preview.safeAreaOverlay = !s.preview.safeAreaOverlay))}>
+      <Toggle on={preview.safeAreaOverlay} label={t("toolbar.safeArea")} testid="toggle-safe-area" onClick={() => update((s) => void (s.preview.safeAreaOverlay = !s.preview.safeAreaOverlay))}>
         <IconShield />
       </Toggle>
       <GeoControl />
-      <Toggle on={preview.touch} label="Touch emulation" testid="toggle-touch" onClick={() => update((s) => void (s.preview.touch = !s.preview.touch))}>
+      <Toggle on={preview.touch} label={t("toolbar.touch")} testid="toggle-touch" onClick={() => update((s) => void (s.preview.touch = !s.preview.touch))}>
         <IconTouch />
       </Toggle>
-      <Toggle on={preview.systemUi} label="Status bar and home indicator" testid="toggle-system-ui" onClick={() => update((s) => void (s.preview.systemUi = !s.preview.systemUi))}>
+      <Toggle on={preview.systemUi} label={t("toolbar.systemUi")} testid="toggle-system-ui" onClick={() => update((s) => void (s.preview.systemUi = !s.preview.systemUi))}>
         <IconStatusBar />
       </Toggle>
-      <button className="btn btn-icon" aria-label="Take screenshot" title={shotDir ? `Save to ${shotDir}` : "Take screenshot (choose a folder first)"} onClick={() => void takeScreenshots()} data-testid="screenshot">
+      <button className="btn btn-icon" aria-label={t("toolbar.shot")} title={shotDir ? t("toolbar.shotTo", { dir: shotDir }) : t("toolbar.shotFirst")} onClick={() => void takeScreenshots()} data-testid="screenshot">
         <IconCamera />
       </button>
-      <button className="btn btn-icon" aria-label="Settings" onClick={() => setSettingsOpen(true)} data-testid="open-settings">
+      <button className="btn btn-icon" aria-label={t("settings.title")} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
         <IconGear />
       </button>
     </div>

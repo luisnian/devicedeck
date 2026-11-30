@@ -27,3 +27,8 @@ E2E runs the UI against a simulated backend (`src/lib/mockBackend.ts`) and the r
 - [ ] Stop the dev server while previewing → connection error screen; restart recovers
 - [ ] Windows: PowerShell default, cmd selectable, Stop kills the tree
 - [ ] No network traffic from the app itself (e.g. Little Snitch / Resource Monitor)
+
+## Perfiles e i18n
+
+- `tests/i18n.test.ts`: paridad de claves y marcadores `{x}` es/en, resolución de idioma, ida y vuelta de `layout`/`autoStart`.
+- `e2e/app.spec.ts` (*project profiles*, *language*): layout propio por proyecto, servidor que sobrevive al cambio, parada en segundo plano, autoarranque, idioma persistente y automático.
