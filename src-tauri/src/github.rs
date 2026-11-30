@@ -22,9 +22,47 @@ pub enum Outcome {
     Failed(String),
 }
 
+/// Folders where `gh` and `git` usually live. A desktop app launched from Finder or the
+/// Start menu does not inherit the shell's PATH, so these are added explicitly.
+fn extra_dirs() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = Vec::new();
+    #[cfg(unix)]
+    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/opt/local/bin", "/home/linuxbrew/.linuxbrew/bin"] {
+        v.push(PathBuf::from(d));
+    }
+    #[cfg(windows)]
+    {
+        for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(base) = std::env::var_os(var) {
+                let base = PathBuf::from(base);
+                v.push(base.join("GitHub CLI"));
+                v.push(base.join("Git").join("cmd"));
+            }
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let local = PathBuf::from(local);
+            v.push(local.join("Programs").join("GitHub CLI"));
+            v.push(local.join("Programs").join("Git").join("cmd"));
+        }
+    }
+    v
+}
+
+/// The current PATH followed by the usual install folders (duplicates removed).
+pub fn search_path() -> std::ffi::OsString {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    for d in extra_dirs() {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    std::env::join_paths(dirs).unwrap_or_default()
+}
+
 fn command(program: &str) -> Command {
     let mut c = Command::new(program);
-    c.env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    // `git` finds `gh` (credential helper) through this PATH, `Command` finds `program` through it.
+    c.env("PATH", search_path()).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -243,6 +281,22 @@ mod tests {
         let o = sync_repo(&dest, &RepoRef { name: "plain".into(), url: repo.url.clone() });
         assert!(matches!(o, Outcome::Skipped(_)));
         assert!(dest.join("plain/keep.txt").is_file());
+    }
+
+    #[test]
+    fn search_path_keeps_the_current_path_and_adds_install_folders() {
+        let p = std::env::split_paths(&search_path()).collect::<Vec<_>>();
+        if let Some(cur) = std::env::var_os("PATH") {
+            for d in std::env::split_paths(&cur) {
+                assert!(p.contains(&d));
+            }
+        }
+        #[cfg(unix)]
+        assert!(p.contains(&PathBuf::from("/opt/homebrew/bin")));
+        let mut sorted = p.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), p.len());
     }
 
     #[test]
