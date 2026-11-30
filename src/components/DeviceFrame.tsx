@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { BUTTON_PROTRUSION, paddedOuter } from "../devices/geometry";
 import type { DeviceProfile, FrameLayout, Rect } from "../devices/types";
@@ -29,9 +30,10 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
   const { screen } = layout;
   const landscape = layout.orientation === "landscape";
   const cutoutRect = layout.cutout?.rect;
+  const PX = (padded.width - layout.outer.width) / 2; // horizontal padding (wider when a laptop deck overhangs)
 
   const chassisStyle: CSSProperties = {
-    left: P,
+    left: PX,
     top: P,
     width: layout.outer.width,
     height: layout.outer.height,
@@ -46,16 +48,12 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
           <div
             key={i}
             className={`df-button df-button-${b.kind}`}
-            style={{ ...px(b.rect, P, P), background: `linear-gradient(90deg, ${f.finish.edgeShade}, ${f.finish.edge})` }}
+            style={{ ...px(b.rect, PX, P), background: `linear-gradient(90deg, ${f.finish.edgeShade}, ${f.finish.edge})` }}
           />
         ))}
         {layout.base && (
-          <div
-            className="df-base"
-            data-testid="laptop-base"
-            style={{ ...px(layout.base, P, P), background: `linear-gradient(180deg, ${f.finish.edge}, ${f.finish.edgeShade})` }}
-          >
-            <span className="df-base-groove" />
+          <div className="df-base" data-testid="laptop-base" style={px(layout.base, PX, P)}>
+            <LaptopDeck w={layout.base.w} h={layout.base.h} lid={layout.outer.width} finish={f.finish} />
           </div>
         )}
         <div className="df-chassis" style={chassisStyle}>
@@ -64,7 +62,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
 
         <div
           className="df-screen"
-          style={{ left: P + screen.x, top: P + screen.y, width: screen.w, height: screen.h, borderRadius: layout.screenRadius, clipPath: `inset(0 round ${layout.screenRadius}px)` }}
+          style={{ left: PX + screen.x, top: P + screen.y, width: screen.w, height: screen.h, borderRadius: layout.screenRadius, clipPath: `inset(0 round ${layout.screenRadius}px)` }}
           data-testid="device-screen"
         >
           <div className="df-content">{children}</div>
@@ -94,7 +92,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
             className={`df-cutout df-cutout-${layout.cutout.kind}`}
             data-testid="cutout"
             style={{
-              ...px(cutoutRect, P, P),
+              ...px(cutoutRect, PX, P),
               borderRadius: layout.cutout.kind === "island" ? layout.cutout.radius : notchRadius(profile, layout, layout.cutout.radius),
             }}
           >
@@ -105,7 +103,7 @@ export function DeviceFrame({ profile, layout, scale, showSafeArea, showSystemUi
           <div
             className="df-camera"
             data-testid="camera"
-            style={{ ...px(layout.camera.rect, P, P), borderRadius: "50%" }}
+            style={{ ...px(layout.camera.rect, PX, P), borderRadius: "50%" }}
           />
         )}
         {landscape && null}
@@ -143,5 +141,89 @@ function StatusBar({ profile, layout }: { profile: DeviceProfile; layout: FrameL
         </svg>
       </span>
     </div>
+  );
+}
+
+
+/**
+ * The keyboard deck seen slightly from above: a trapezoid wider at the front, rows of keys,
+ * a trackpad and the front lip with its thumb notch. Drawn from scratch, no bitmap.
+ */
+function LaptopDeck({ w, h, lid, finish }: { w: number; h: number; lid: number; finish: { edge: string; edgeShade: string } }) {
+  const over = (w - lid) / 2;
+  const deckH = h * 0.8; // the rest is the front lip
+  // Left edge of the deck at depth t (0 = hinge, as wide as the lid; 1 = front edge, full width).
+  const lx = (t: number) => over * (1 - t);
+  const rows: { n: number; t0: number; t1: number; k: number }[] = [
+    { n: 15, t0: 0.07, t1: 0.15, k: 0.7 },
+    { n: 14, t0: 0.18, t1: 0.3, k: 1 },
+    { n: 14, t0: 0.32, t1: 0.44, k: 1 },
+    { n: 13, t0: 0.46, t1: 0.58, k: 1 },
+    { n: 12, t0: 0.6, t1: 0.72, k: 1 },
+  ];
+  const keys: ReactElement[] = [];
+  rows.forEach((r, ri) => {
+    const y0 = r.t0 * deckH;
+    const y1 = r.t1 * deckH;
+    const inset = 0.045; // keyboard margin inside the deck
+    const l0 = lx(r.t0) + (w - 2 * lx(r.t0)) * inset;
+    const rr0 = w - lx(r.t0) - (w - 2 * lx(r.t0)) * inset;
+    const l1 = lx(r.t1) + (w - 2 * lx(r.t1)) * inset;
+    const rr1 = w - lx(r.t1) - (w - 2 * lx(r.t1)) * inset;
+    const gap = 0.012;
+    for (let i = 0; i < r.n; i++) {
+      const a0 = i / r.n;
+      const a1 = (i + 1) / r.n - gap;
+      const pts = [
+        [l0 + (rr0 - l0) * a0, y0],
+        [l0 + (rr0 - l0) * a1, y0],
+        [l1 + (rr1 - l1) * a1, y1],
+        [l1 + (rr1 - l1) * a0, y1],
+      ];
+      keys.push(<polygon key={`${ri}-${i}`} points={pts.map((p) => p.join(",")).join(" ")} fill="url(#kf)" />);
+    }
+  });
+  const tpT0 = 0.76;
+  const tpT1 = 0.98;
+  const tp = (t: number, f: number) => lx(t) + (w - 2 * lx(t)) * f;
+  const lipY = deckH;
+  return (
+    <svg className="df-deck" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <defs>
+        <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1a1b1e" />
+          <stop offset="0.55" stopColor="#25262a" />
+          <stop offset="1" stopColor="#2f3034" />
+        </linearGradient>
+        <linearGradient id="kf" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#0b0b0d" />
+          <stop offset="1" stopColor="#121316" />
+        </linearGradient>
+        <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={finish.edge} />
+          <stop offset="1" stopColor={finish.edgeShade} />
+        </linearGradient>
+        <linearGradient id="deckGlow" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="rgba(255,255,255,0)" />
+          <stop offset="0.5" stopColor="rgba(255,255,255,0.07)" />
+          <stop offset="1" stopColor="rgba(255,255,255,0)" />
+        </linearGradient>
+      </defs>
+      {/* deck */}
+      <polygon points={`${lx(0)},0 ${w - lx(0)},0 ${w},${deckH} 0,${deckH}`} fill="url(#deck)" />
+      <polygon points={`${lx(0)},0 ${w - lx(0)},0 ${w},${deckH} 0,${deckH}`} fill="url(#deckGlow)" />
+      {keys}
+      {/* trackpad */}
+      <polygon
+        points={`${tp(tpT0, 0.3)},${tpT0 * deckH} ${tp(tpT0, 0.7)},${tpT0 * deckH} ${tp(tpT1, 0.7)},${tpT1 * deckH} ${tp(tpT1, 0.3)},${tpT1 * deckH}`}
+        fill="rgba(255,255,255,0.025)"
+        stroke="rgba(255,255,255,0.1)"
+        strokeWidth="1"
+      />
+      {/* front lip */}
+      <path d={`M0 ${lipY} H${w} L${w - 5} ${h - 6} Q${w - 8} ${h} ${w - 16} ${h} H16 Q8 ${h} 5 ${h - 6} Z`} fill="url(#lip)" />
+      <rect x={w / 2 - w * 0.07} y={lipY} width={w * 0.14} height={(h - lipY) * 0.55} rx="6" fill="rgba(0,0,0,0.32)" />
+      <path d={`M0 ${lipY} H${w}`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+    </svg>
   );
 }

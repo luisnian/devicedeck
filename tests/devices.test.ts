@@ -291,6 +291,13 @@ describe("MacBook Pro 16-inch", () => {
     expect(paddedOuter(l).height).toBeGreaterThan(l.outer.height + 2 * BUTTON_PROTRUSION);
     expect(l.cutout?.kind).toBe("notch");
   });
+  it("keyboard deck overhangs the lid on both sides and fits in the padded box", () => {
+    const l = layoutFrame(d, "landscape");
+    const over = d.frame.base!.overhang;
+    expect(l.base!.x).toBe(-over);
+    expect(l.base!.w).toBe(l.outer.width + 2 * over);
+    expect(paddedOuter(l).width).toBe(l.base!.w);
+  });
   it("never enables touch emulation", () => {
     expect(buildPreviewConfig(d, "portrait", true)).toMatchObject({ touch: false, maxTouchPoints: 0, platform: "MacIntel" });
   });

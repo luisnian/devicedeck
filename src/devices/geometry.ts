@@ -117,7 +117,7 @@ export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
     return { kind: b.kind, rect: rot(r) };
   });
 
-  const base: Rect | null = f.base ? { x: 0, y: outer.height - 1, w: outer.width, h: f.base.height } : null;
+  const base: Rect | null = f.base ? { x: -f.base.overhang, y: outer.height - 1, w: outer.width + f.base.overhang * 2, h: f.base.height } : null;
 
   const insets = getSafeArea(p, o);
   const safeAreaRects = {
@@ -159,7 +159,8 @@ export function layoutFrame(p: DeviceProfile, o: Orientation): FrameLayout {
 /** Box the chassis occupies including protruding buttons. */
 export function paddedOuter(layout: FrameLayout): Size {
   const baseH = layout.base ? layout.base.h - 1 : 0;
-  return { width: layout.outer.width + BUTTON_PROTRUSION * 2, height: layout.outer.height + baseH + BUTTON_PROTRUSION * 2 };
+  const side = Math.max(BUTTON_PROTRUSION, layout.base ? -layout.base.x : 0);
+  return { width: layout.outer.width + side * 2, height: layout.outer.height + baseH + BUTTON_PROTRUSION * 2 };
 }
 
 export function fitScale(box: Size, available: Size, padding = 32, max = 1.5): number {

@@ -311,7 +311,7 @@ export const DEVICES: readonly DeviceProfile[] = [
       statusBarHeight: 0,
       bezel: 17,
       bodyRadius: 16,
-      base: { height: 15 },
+      base: { height: 120, overhang: 84 },
       provenance: "approximate",
     },
     userAgent: macSafari,

@@ -101,7 +101,7 @@ export interface DeviceProfile {
     /** Override of the chassis corner radius in pt. */
     bodyRadius?: number;
     /** Laptop keyboard base drawn below the lid. */
-    base?: { height: number };
+    base?: { height: number; /** How far the deck sticks out past each side of the lid. */ overhang: number };
     provenance: Provenance;
   };
   userAgent: { ua: string; platform: string; maxTouchPoints: number };

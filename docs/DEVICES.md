@@ -25,3 +25,7 @@ To add a device: add an entry to `DEVICES` (id, display, frame, safeArea, source
 Native 3456×2234 at 254 ppi is published by Apple. The viewport is macOS's **default scaled mode** (1728×1117 @2×, derived; users can change it in System Settings). It is drawn as a full-screen app: menu bar, window title bar and Dock are not shown, so a normal window has less room. Orientation is fixed, touch emulation is off and the User-Agent is macOS Safari. Notch size, bezel and base are approximations. **Window mode** (`src/devices/window.ts`): the laptop can show a draggable, resizable window instead of a full-screen app. The window’s content size is the CSS viewport the page sees; the menu bar and title bar sizes are approximations.
 
 Use it to check how a desktop app (e.g. RAW Studio) lays out on a 16″ screen before compiling.
+
+## MacBook: base con teclado
+
+El MacBook Pro 16" dibuja bajo la tapa una base vista ligeramente desde arriba (trapecio más ancho en el frente, filas de teclas, trackpad y labio frontal con la muesca). Está dibujada en SVG, sin imágenes, y su tamaño sale de `frame.base` (`height`, `overhang`).
