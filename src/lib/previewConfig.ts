@@ -1,0 +1,15 @@
+import type { PreviewConfig } from "./bridge";
+import { getSafeArea } from "../devices/geometry";
+import type { DeviceProfile, Orientation } from "../devices/types";
+
+/** What the proxy and in-page agent need to impersonate a device. */
+export function buildPreviewConfig(profile: DeviceProfile, orientation: Orientation, touch: boolean): PreviewConfig {
+  return {
+    insets: getSafeArea(profile, orientation),
+    touch,
+    userAgent: profile.userAgent.ua,
+    platform: profile.userAgent.platform,
+    maxTouchPoints: touch ? profile.userAgent.maxTouchPoints : 0,
+    devicePixelRatio: profile.display.dpr,
+  };
+}

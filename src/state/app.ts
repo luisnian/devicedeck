@@ -1,0 +1,595 @@
+import { create } from "zustand";
+import { getBackend, type AppInfo, type PtyEvent, type SessionInfo, type ShellOption } from "../lib/bridge";
+import { extractPort, pushHistory } from "../lib/command";
+import { normalizeUserUrl, originOf } from "../lib/url";
+import { captureFrame } from "../lib/previewBus";
+import {
+  clearTerminal,
+  disposeTerminal,
+  hasTerminal,
+  lastSize,
+  replayInto,
+  setLinkHandler,
+  setTerminalFontSize,
+  writeToTerminal,
+} from "../lib/terminals";
+import { DEFAULT_COMMAND, defaultSettings, forgetRecent, normalizeSettings, upsertRecent, type RecentProject, type Settings, type SlotSettings } from "./settings";
+import { getDevice, makeCustomProfile } from "../devices/registry";
+import { screenshotFilename } from "../devices/geometry";
+import type { DeviceProfile } from "../devices/types";
+
+export type ServerStatus = "idle" | "starting" | "running" | "stopping" | "exited" | "failed";
+export type Connection = "idle" | "connecting" | "connected" | "unreachable";
+
+export interface TermTab {
+  id: string;
+  kind: "shell" | "server";
+  label: string;
+  alive: boolean;
+  exitCode: number | null;
+}
+
+export interface ServerState {
+  status: ServerStatus;
+  sessionId: string | null;
+  command: string;
+  exitCode: number | null;
+  note: string | null;
+}
+
+export interface Toast {
+  id: number;
+  kind: "info" | "success" | "error";
+  text: string;
+  action?: { label: string; run: () => void };
+}
+
+export interface ConfirmRequest {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  danger?: boolean;
+  resolve: (ok: boolean) => void;
+}
+
+interface AppState {
+  hydrated: boolean;
+  settings: Settings;
+  info: AppInfo | null;
+  shells: ShellOption[];
+  homeDir: string | null;
+
+  tabs: TermTab[];
+  activeTab: string | null;
+  server: ServerState;
+
+  previewUrl: string | null;
+  urlSource: "detected" | "manual" | null;
+  /** Bumped whenever the user asks every frame to navigate to `previewUrl`. */
+  navNonce: number;
+  reloadNonce: number;
+  frameUrl: string | null;
+  frameNav: { canGoBack: boolean; canGoForward: boolean };
+  loadingSlots: Record<string, boolean>;
+  connection: Connection;
+  coverBySlot: Record<string, boolean>;
+
+  toasts: Toast[];
+  confirmRequest: ConfirmRequest | null;
+  settingsOpen: boolean;
+
+  init(): Promise<void>;
+  update(mutator: (s: Settings) => void): void;
+  toast(kind: Toast["kind"], text: string, action?: Toast["action"]): void;
+  dismissToast(id: number): void;
+  confirm(req: Omit<ConfirmRequest, "resolve">): Promise<boolean>;
+  resolveConfirm(ok: boolean): void;
+  setSettingsOpen(open: boolean): void;
+
+  activeProject(): RecentProject | null;
+  workingDir(): string | null;
+  openProject(path: string): Promise<void>;
+  chooseProject(): Promise<void>;
+  chooseDefaultDir(): Promise<void>;
+  forgetProject(path: string): void;
+  setProjectCommand(command: string): void;
+
+  ensureShell(): Promise<void>;
+  newShell(): Promise<void>;
+  restartShell(id: string): Promise<void>;
+  closeTab(id: string): Promise<void>;
+  selectTab(id: string): void;
+  clearActive(): void;
+  runInShell(command: string): Promise<void>;
+
+  startServer(commandOverride?: string): Promise<void>;
+  stopServer(): Promise<void>;
+  restartServer(): Promise<void>;
+
+  setPreviewUrl(url: string, source: "detected" | "manual"): void;
+  submitUrl(input: string): boolean;
+  reloadAll(): void;
+  setFrameInfo(slotId: string, info: { url?: string; canGoBack?: boolean; canGoForward?: boolean }): void;
+  setLoading(slotId: string, loading: boolean): void;
+  setCover(slotId: string, cover: boolean): void;
+
+  slotProfile(index: number): DeviceProfile;
+  takeScreenshots(): Promise<void>;
+}
+
+let toastCounter = 1;
+let backendEvents: (() => void) | null = null;
+let saveTimer: number | null = null;
+let monitorTimer: number | null = null;
+let startWatch: number | null = null;
+
+let initStarted = false;
+
+export const useApp = create<AppState>((set, get) => {
+  const backend = () => getBackend();
+
+  const persist = () => {
+    if (saveTimer) window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      void backend().then((b) => b.settingsSave(get().settings).catch((e) => get().toast("error", `Could not save settings: ${e}`)));
+    }, 350);
+  };
+
+  const patchTab = (id: string, patch: Partial<TermTab>) =>
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+
+  const clearStartWatch = () => {
+    if (startWatch) window.clearInterval(startWatch);
+    startWatch = null;
+  };
+
+  /** After a URL is announced, wait until it really accepts connections. */
+  const watchReachable = (sessionId: string, url: string) => {
+    clearStartWatch();
+    let tries = 0;
+    startWatch = window.setInterval(async () => {
+      const s = get();
+      if (s.server.sessionId !== sessionId || s.server.status !== "starting") return clearStartWatch();
+      tries++;
+      const ok = await (await backend()).probeUrl(url, 500);
+      if (ok) {
+        clearStartWatch();
+        set((st) => ({ server: { ...st.server, status: "running", note: null }, connection: "connected" }));
+      } else if (tries > 75) {
+        clearStartWatch();
+        set((st) => ({ server: { ...st.server, status: "running", note: `${url} is announced but not answering yet` } }));
+      }
+    }, 400);
+  };
+
+  const onPty = (e: PtyEvent) => {
+    const s = get();
+    if (e.type === "data") {
+      writeToTerminal(e.id, e.data);
+      return;
+    }
+    if (e.type === "url") {
+      if (e.kind !== "local") return;
+      const isServer = s.server.sessionId === e.id;
+      const changed = s.previewUrl !== e.url;
+      s.setPreviewUrl(e.url, "detected");
+      if (changed && originOf(s.previewUrl ?? "") !== originOf(e.url)) s.toast("info", `Preview connected to ${e.url}`);
+      if (isServer && s.server.status === "starting") watchReachable(e.id, e.url);
+      return;
+    }
+    // exit
+    patchTab(e.id, { alive: false, exitCode: e.code });
+    if (s.server.sessionId === e.id) {
+      clearStartWatch();
+      if (e.stopped) {
+        set((st) => ({ server: { ...st.server, status: "idle", exitCode: e.code, note: null } }));
+      } else if (e.code === 0) {
+        set((st) => ({ server: { ...st.server, status: "idle", exitCode: 0, note: "The command finished" } }));
+      } else {
+        set((st) => ({ server: { ...st.server, status: "exited", exitCode: e.code, note: e.signal ? `Terminated by ${e.signal}` : null } }));
+        s.toast("error", `Dev server exited${e.code !== null ? ` with code ${e.code}` : ""}. See the Server tab.`);
+      }
+    }
+  };
+
+  const spawnShell = async (cwd: string): Promise<SessionInfo> => {
+    const b = await backend();
+    const label = get().tabs.filter((t) => t.kind === "shell").length === 0 ? "Shell" : `Shell ${get().tabs.filter((t) => t.kind === "shell").length + 1}`;
+    const info = await b.ptySpawn({ kind: "shell", cwd, shell: get().settings.terminal.shell, label, cols: lastSize.cols, rows: lastSize.rows });
+    set((st) => ({ tabs: [...st.tabs, { id: info.id, kind: "shell", label: info.label, alive: true, exitCode: null }], activeTab: info.id }));
+    return info;
+  };
+
+  return {
+    hydrated: false,
+    settings: defaultSettings(),
+    info: null,
+    shells: [],
+    homeDir: null,
+    tabs: [],
+    activeTab: null,
+    server: { status: "idle", sessionId: null, command: DEFAULT_COMMAND, exitCode: null, note: null },
+    previewUrl: null,
+    urlSource: null,
+    navNonce: 0,
+    reloadNonce: 0,
+    frameUrl: null,
+    frameNav: { canGoBack: false, canGoForward: false },
+    loadingSlots: {},
+    connection: "idle",
+    coverBySlot: {},
+    toasts: [],
+    confirmRequest: null,
+    settingsOpen: false,
+
+    async init() {
+      if (initStarted) return;
+      initStarted = true;
+      const b = await backend();
+      const [loaded, info, shells, home] = await Promise.all([b.settingsLoad(), b.appInfo(), b.listShells(), b.homeDir()]);
+      const settings = normalizeSettings(loaded.value);
+      set({ settings, info, shells, homeDir: home, hydrated: true });
+      if (loaded.recovered) get().toast("info", "Settings were unreadable and have been reset. The old file was kept next to it.");
+      setTerminalFontSize(settings.terminal.fontSize);
+      setLinkHandler((url) => {
+        const n = normalizeUserUrl(url);
+        if (n && /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(new URL(n).hostname)) get().setPreviewUrl(n, "manual");
+      });
+      backendEvents?.();
+      backendEvents = await b.onPtyEvent(onPty);
+
+      // Re-attach to sessions that outlived a UI reload.
+      const existing = await b.ptyList();
+      if (existing.length) {
+        const tabs: TermTab[] = [];
+        for (const i of existing) {
+          tabs.push({ id: i.id, kind: i.kind, label: i.label, alive: i.alive, exitCode: null });
+          if (!hasTerminal(i.id)) replayInto(i.id, await b.ptySnapshot(i.id));
+        }
+        const server = existing.find((i) => i.kind === "server" && i.alive);
+        set({
+          tabs,
+          activeTab: tabs[0]?.id ?? null,
+          ...(server ? { server: { status: "running" as const, sessionId: server.id, command: get().activeProject()?.command ?? DEFAULT_COMMAND, exitCode: null, note: null } } : {}),
+        });
+      }
+      const project = get().activeProject();
+      if (project) set((st) => ({ server: { ...st.server, command: project.command } }));
+      await get().ensureShell();
+
+      if (monitorTimer) window.clearInterval(monitorTimer);
+      monitorTimer = window.setInterval(async () => {
+        const url = get().previewUrl;
+        if (!url) return;
+        const ok = await (await backend()).probeUrl(url, 600).catch(() => false);
+        set((st) => (st.previewUrl === url ? { connection: ok ? "connected" : "unreachable" } : {}));
+      }, 2000);
+    },
+
+    update(mutator) {
+      const next = structuredClone(get().settings);
+      mutator(next);
+      set({ settings: next });
+      persist();
+    },
+
+    toast(kind, text, action) {
+      const id = toastCounter++;
+      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text, action }] }));
+      window.setTimeout(() => get().dismissToast(id), kind === "error" ? 9000 : 5000);
+    },
+    dismissToast(id) {
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+    },
+    confirm(req) {
+      return new Promise<boolean>((resolve) => set({ confirmRequest: { ...req, resolve } }));
+    },
+    resolveConfirm(ok) {
+      const r = get().confirmRequest;
+      set({ confirmRequest: null });
+      r?.resolve(ok);
+    },
+    setSettingsOpen(open) {
+      set({ settingsOpen: open });
+    },
+
+    activeProject() {
+      const { projects } = get().settings;
+      return projects.recent.find((p) => p.path === projects.activePath) ?? null;
+    },
+    workingDir() {
+      const s = get();
+      return s.activeProject()?.path ?? s.settings.projects.defaultDir ?? s.homeDir;
+    },
+
+    async openProject(path) {
+      const s = get();
+      const b = await backend();
+      let dir;
+      try {
+        dir = await b.projectDescribe(path);
+      } catch (e) {
+        s.toast("error", String(e));
+        set((st) => ({ settings: { ...st.settings, projects: { ...st.settings.projects, recent: forgetRecent(st.settings.projects.recent, path) } } }));
+        persist();
+        return;
+      }
+      if (s.activeProject()?.path === dir.path && s.tabs.some((t) => t.kind === "shell" && t.alive)) return;
+      if (["starting", "running", "stopping"].includes(s.server.status)) {
+        const ok = await s.confirm({
+          title: "Switch project?",
+          body: "A dev server is running for the current project. It will be stopped.",
+          confirmLabel: "Stop server and switch",
+          danger: true,
+        });
+        if (!ok) return;
+        await get().stopServer();
+      }
+      const known = s.settings.projects.recent.find((p) => p.path === dir.path);
+      const project: RecentProject = {
+        path: dir.path,
+        name: dir.name,
+        command: known?.command ?? dir.suggestedCommand ?? DEFAULT_COMMAND,
+        lastOpened: Date.now(),
+      };
+      get().update((st) => {
+        st.projects.recent = upsertRecent(st.projects.recent, project);
+        st.projects.activePath = project.path;
+      });
+      // Fresh context for the new project.
+      for (const t of get().tabs) {
+        await b.ptyClose(t.id).catch(() => {});
+        disposeTerminal(t.id);
+      }
+      set({
+        tabs: [],
+        activeTab: null,
+        previewUrl: null,
+        urlSource: null,
+        frameUrl: null,
+        connection: "idle",
+        server: { status: "idle", sessionId: null, command: project.command, exitCode: null, note: null },
+      });
+      try {
+        await spawnShell(project.path);
+      } catch (e) {
+        get().toast("error", `Could not start a shell: ${e}`);
+      }
+    },
+    async chooseProject() {
+      const b = await backend();
+      const dir = await b.pickDirectory("Open project folder", get().settings.projects.defaultDir ?? get().homeDir ?? undefined);
+      if (dir) await get().openProject(dir);
+    },
+    async chooseDefaultDir() {
+      const b = await backend();
+      const dir = await b.pickDirectory("Default working directory", get().settings.projects.defaultDir ?? get().homeDir ?? undefined);
+      if (dir) get().update((s) => void (s.projects.defaultDir = dir));
+    },
+    forgetProject(path) {
+      get().update((s) => {
+        s.projects.recent = forgetRecent(s.projects.recent, path);
+        if (s.projects.activePath === path) s.projects.activePath = null;
+      });
+    },
+    setProjectCommand(command) {
+      set((s) => ({ server: { ...s.server, command } }));
+      const p = get().activeProject();
+      if (p) get().update((s) => void (s.projects.recent.find((r) => r.path === p.path)!.command = command));
+    },
+
+    async ensureShell() {
+      const s = get();
+      if (s.tabs.some((t) => t.kind === "shell")) return;
+      const cwd = s.workingDir();
+      if (!cwd) return;
+      try {
+        await spawnShell(cwd);
+      } catch (e) {
+        s.toast("error", `Could not start a shell: ${e}`);
+      }
+    },
+    async newShell() {
+      const cwd = get().workingDir();
+      if (!cwd) return;
+      try {
+        await spawnShell(cwd);
+      } catch (e) {
+        get().toast("error", `Could not start a shell: ${e}`);
+      }
+    },
+    async restartShell(id) {
+      const b = await backend();
+      await b.ptyClose(id).catch(() => {});
+      disposeTerminal(id);
+      set((s) => ({ tabs: s.tabs.filter((t) => t.id !== id) }));
+      await get().newShell();
+    },
+    async closeTab(id) {
+      const tab = get().tabs.find((t) => t.id === id);
+      if (!tab) return;
+      if (tab.kind === "shell" && get().tabs.filter((t) => t.kind === "shell").length === 1 && tab.alive) {
+        return get().restartShell(id);
+      }
+      if (tab.kind === "server" && get().server.sessionId === id && ["starting", "running"].includes(get().server.status)) {
+        await get().stopServer();
+      }
+      const b = await backend();
+      await b.ptyClose(id).catch(() => {});
+      disposeTerminal(id);
+      set((s) => {
+        const tabs = s.tabs.filter((t) => t.id !== id);
+        return {
+          tabs,
+          activeTab: s.activeTab === id ? (tabs[tabs.length - 1]?.id ?? null) : s.activeTab,
+          server: s.server.sessionId === id ? { ...s.server, sessionId: null } : s.server,
+        };
+      });
+    },
+    selectTab(id) {
+      set({ activeTab: id });
+    },
+    clearActive() {
+      const id = get().activeTab;
+      if (id) clearTerminal(id);
+    },
+    async runInShell(command) {
+      const s = get();
+      const shell = s.tabs.find((t) => t.id === s.activeTab && t.kind === "shell" && t.alive) ?? s.tabs.find((t) => t.kind === "shell" && t.alive);
+      if (!shell) return s.toast("error", "There is no running shell. Open one with +.");
+      const b = await backend();
+      get().update((st) => void (st.terminal.history = pushHistory(st.terminal.history, command)));
+      set({ activeTab: shell.id });
+      // Bracketed paste is not needed: a single line followed by Enter.
+      await b.ptyWrite(shell.id, command + "\r");
+    },
+
+    async startServer(commandOverride) {
+      const s = get();
+      if (["starting", "running", "stopping"].includes(s.server.status)) return;
+      const command = (commandOverride ?? s.server.command).trim();
+      if (!command) return s.toast("error", "Enter a command to start, for example “npm run dev”.");
+      const cwd = s.workingDir();
+      if (!cwd) return s.toast("error", "Open a project folder first.");
+      const b = await backend();
+
+      const port = extractPort(command);
+      if (port && (await b.portInUse(port))) {
+        const ok = await s.confirm({
+          title: `Port ${port} is already in use`,
+          body: "Another process is listening on that port. Starting here will probably fail, or the server will pick another port. Start anyway?",
+          confirmLabel: "Start anyway",
+        });
+        if (!ok) return;
+      }
+
+      // Drop the previous server tab so output is not mixed.
+      const old = get().tabs.find((t) => t.kind === "server");
+      if (old) {
+        await b.ptyClose(old.id).catch(() => {});
+        disposeTerminal(old.id);
+        set((st) => ({ tabs: st.tabs.filter((t) => t.id !== old.id) }));
+      }
+
+      set({ server: { status: "starting", sessionId: null, command, exitCode: null, note: null } });
+      try {
+        const info = await b.ptySpawn({ kind: "server", cwd, command, shell: s.settings.terminal.shell, label: "Server", cols: lastSize.cols, rows: lastSize.rows });
+        set((st) => ({
+          tabs: [...st.tabs, { id: info.id, kind: "server", label: "Server", alive: true, exitCode: null }],
+          activeTab: info.id,
+          server: { ...st.server, sessionId: info.id },
+        }));
+        get().update((st) => {
+          st.terminal.serverHistory = pushHistory(st.terminal.serverHistory, command, 30);
+          const p = st.projects.recent.find((r) => r.path === st.projects.activePath);
+          if (p) p.command = command;
+        });
+        // No URL after a while is not a failure: not every server prints one.
+        window.setTimeout(() => {
+          const cur = get().server;
+          if (cur.sessionId === info.id && cur.status === "starting") {
+            clearStartWatch();
+            set((st) => ({ server: { ...st.server, status: "running", note: "No URL detected yet. Enter it manually in the address bar." } }));
+          }
+        }, 7000);
+      } catch (e) {
+        set((st) => ({ server: { ...st.server, status: "failed", note: String(e) } }));
+        get().toast("error", `Could not start the server: ${e}`);
+      }
+    },
+    async stopServer() {
+      const { server } = get();
+      if (!server.sessionId || !["starting", "running"].includes(server.status)) return;
+      clearStartWatch();
+      const id = server.sessionId;
+      set((s) => ({ server: { ...s.server, status: "stopping" } }));
+      try {
+        await (await backend()).ptyStop(id);
+      } catch (e) {
+        get().toast("error", `Could not stop the server: ${e}`);
+      }
+      // The exit event normally settles the state; make sure it does not hang.
+      if (get().server.status === "stopping") set((s) => ({ server: { ...s.server, status: "idle", note: null } }));
+    },
+    async restartServer() {
+      const command = get().server.command;
+      await get().stopServer();
+      await get().startServer(command);
+    },
+
+    setPreviewUrl(url, source) {
+      const prev = get().previewUrl;
+      set((s) => ({
+        previewUrl: url,
+        urlSource: source,
+        navNonce: source === "manual" || originOf(prev ?? "") !== originOf(url) ? s.navNonce + 1 : s.navNonce,
+      }));
+    },
+    submitUrl(input) {
+      const url = normalizeUserUrl(input);
+      if (!url) {
+        get().toast("error", "That does not look like a web address. Try localhost:5173.");
+        return false;
+      }
+      get().setPreviewUrl(url, "manual");
+      return true;
+    },
+    reloadAll() {
+      set((s) => ({ reloadNonce: s.reloadNonce + 1 }));
+    },
+    setFrameInfo(slotId, info) {
+      // The address bar follows the first visible slot.
+      if (slotId !== "slot-0") return;
+      set((s) => ({
+        frameUrl: info.url ?? s.frameUrl,
+        frameNav: { canGoBack: info.canGoBack ?? s.frameNav.canGoBack, canGoForward: info.canGoForward ?? s.frameNav.canGoForward },
+      }));
+    },
+    setLoading(slotId, loading) {
+      set((s) => (s.loadingSlots[slotId] === loading ? {} : { loadingSlots: { ...s.loadingSlots, [slotId]: loading } }));
+    },
+    setCover(slotId, cover) {
+      set((s) => (s.coverBySlot[slotId] === cover ? {} : { coverBySlot: { ...s.coverBySlot, [slotId]: cover } }));
+    },
+
+    slotProfile(index) {
+      const slot: SlotSettings = get().settings.devices.slots[index];
+      return slot.deviceId === "custom" && slot.custom ? makeCustomProfile(slot.custom) : getDevice(slot.deviceId);
+    },
+
+    async takeScreenshots() {
+      const s = get();
+      if (s.settings.preview.mode !== "proxy") return s.toast("error", "Screenshots need Proxy preview mode. Switch it in Settings.");
+      if (!s.previewUrl) return s.toast("error", "Nothing to capture yet. Start a server or enter a URL.");
+      const b = await backend();
+      let dir = s.settings.screenshots.dir;
+      if (!dir) {
+        dir = await b.pickDirectory("Choose a folder for screenshots", s.homeDir ?? undefined);
+        if (!dir) return;
+        get().update((st) => void (st.screenshots.dir = dir));
+      }
+      const project = s.activeProject()?.name ?? "Preview";
+      const count = s.settings.devices.count;
+      const now = new Date();
+      const saved: string[] = [];
+      try {
+        for (let i = 0; i < count; i++) {
+          const profile = get().slotProfile(i);
+          const slot = get().settings.devices.slots[i];
+          const shot = await captureFrame(`slot-${i}`, profile.display.dpr);
+          const suffix = slot.orientation === "landscape" ? "_landscape" : "";
+          const name = screenshotFilename(project, profile, now, suffix);
+          saved.push(await b.saveScreenshot(dir!, name, shot.dataUrl));
+        }
+      } catch (e) {
+        get().toast("error", `Screenshot failed: ${e instanceof Error ? e.message : e}`);
+        if (!saved.length) return;
+      }
+      const first = saved[0];
+      get().toast("success", saved.length === 1 ? `Saved ${first.split(/[\\/]/).pop()}` : `Saved ${saved.length} screenshots`, {
+        label: s.info?.os === "macos" ? "Show in Finder" : "Show in folder",
+        run: () => void b.revealInFolder(first),
+      });
+    },
+  };
+});

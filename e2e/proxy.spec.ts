@@ -1,0 +1,89 @@
+import { expect, test, type Page } from "@playwright/test";
+import { startFixture, startProxy } from "./helpers";
+
+let fixture: Awaited<ReturnType<typeof startFixture>>;
+let proxy: Awaited<ReturnType<typeof startProxy>>;
+test.beforeAll(async () => {
+  fixture = await startFixture();
+  proxy = await startProxy(fixture.url);
+});
+test.afterAll(async () => {
+  proxy.close();
+  await fixture.close();
+});
+
+const open = async (page: Page, extra = "") => {
+  await page.goto(`/?devUrl=${encodeURIComponent(fixture.url)}&proxy=${encodeURIComponent(proxy.origin)}${extra}`);
+  await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+  await page.getByTestId("url-input").fill(fixture.url);
+  await page.getByTestId("url-input").press("Enter");
+};
+const info = async (page: Page, slot = 0) => {
+  const f = page.frameLocator(`[data-testid="preview-iframe-slot-${slot}"]`);
+  await expect(f.locator("#info")).not.toBeEmpty({ timeout: 10000 });
+  return JSON.parse((await f.locator("#info").textContent())!) as { w: number; h: number; top: string; bottom: string; tp: number; ua: string };
+};
+
+test("iframe CSS viewport equals device viewport and does not change with zoom", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).w).toBe(390);
+  expect((await info(page)).h).toBe(844);
+  await page.getByTestId("zoom-value-0").click();
+  await page.getByTestId("zoom-50").click();
+  const i = await info(page);
+  expect([i.w, i.h]).toEqual([390, 844]);
+});
+
+test("orientation swaps the page viewport", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).w).toBe(390);
+  await page.getByTestId("orientation-0").click();
+  await expect.poll(async () => (await info(page)).w).toBe(844);
+  expect((await info(page)).h).toBe(390);
+});
+
+test("safe-area insets reach env() and change with orientation", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).top).toBe("47px");
+  expect((await info(page)).bottom).toBe("34px");
+  await page.getByTestId("orientation-0").click();
+  await expect.poll(async () => (await info(page)).top).toBe("0px");
+});
+
+test("touch emulation and device user agent", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).tp).toBeGreaterThan(0);
+  expect((await info(page)).ua).toMatch(/iPhone/);
+  await page.getByTestId("device-select-0").click();
+  await page.getByTestId("device-option-ipad-pro-11").click();
+  await expect.poll(async () => (await info(page)).ua).toMatch(/iPad|Macintosh/);
+  await expect.poll(async () => (await info(page)).w).toBe(834);
+});
+
+test("navigation state and reload through the agent", async ({ page }) => {
+  await open(page);
+  const f = page.frameLocator('[data-testid="preview-iframe-slot-0"]');
+  await f.locator("#l2").click();
+  await expect(f.locator("#h")).toHaveText("Page two");
+  await expect(page.getByTestId("nav-back")).toBeEnabled();
+  await page.getByTestId("nav-back").click();
+  await expect(f.locator("#h")).toHaveText("Fixture app");
+  await page.getByTestId("nav-reload").click();
+  await expect(f.locator("#h")).toHaveText("Fixture app");
+});
+
+test("screenshot saves a PNG named after the device, one per device in comparison", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).w).toBe(390);
+  await page.getByTestId("screenshot").click();
+  await expect(page.getByTestId("toast").first()).toContainText(/Saved/, { timeout: 20000 });
+  const shots = await page.evaluate(() => (window as unknown as { __PDI_SHOTS__: { fileName: string; bytes: number }[] }).__PDI_SHOTS__);
+  expect(shots).toHaveLength(1);
+  expect(shots[0].fileName).toMatch(/iPhone12_\d{4}-\d{2}-\d{2}_\d{6}\.png$/);
+  expect(shots[0].bytes).toBeGreaterThan(1000);
+
+  await page.getByTestId("layout-2").click();
+  await expect.poll(async () => (await info(page, 1)).w, { timeout: 15000 }).toBeGreaterThan(0);
+  await page.getByTestId("screenshot").click();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __PDI_SHOTS__: unknown[] }).__PDI_SHOTS__.length)), { timeout: 20000 }).toBe(3);
+});

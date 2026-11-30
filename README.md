@@ -1,0 +1,43 @@
+# PDI Device Lab
+
+Native desktop app (macOS and Windows) to preview **local web apps inside realistic Apple device frames**, with a real terminal and dev-server manager beside it. Independent of any other project. No accounts, analytics, telemetry or network calls of its own.
+
+Stack: Tauri 2 · Rust · React · TypeScript · Vite · xterm.js · Zustand · Playwright.
+
+## What it does
+
+- **Left (≈35 %) terminal, right (≈65 %) workspace**, draggable divider (remembered; keyboard ←/→; double-click resets).
+- **Real PTY terminal** (login shell; PowerShell/cmd on Windows): ANSI colour, Ctrl+C/D, resize, scrollback, history, multiple tabs.
+- **Dev server manager**: Start / Stop / Restart, status never says “running” before the process exists and the URL answers, exit codes, port-in-use warning, no orphaned processes on quit.
+- **URL auto-detection** from output (`Local:`, `Network:`, `localhost`, `127.0.0.1`, Vite, Next…). No hard-coded port. Manual URL also works.
+- **Devices**: iPhone 12, iPhone 18 Pro, iPhone 18 Pro Max, iPad mini, iPad Pro 11″, iPad Pro 13″ + custom (concept) profiles. Each shows a *Verified* or *Concept* badge and its sources.
+- **CSS frames** (notch / Dynamic Island, buttons, bezel, status bar, home indicator), portrait/landscape, zoom Fit/50/75/100/125/custom. Zoom never changes the CSS viewport.
+- **Safe-area simulation**: `env(safe-area-inset-*)` and `viewport-fit=cover`; overlay distinguishes frame, viewport and safe area.
+- **Comparison mode**: 1–3 devices, shared server/URL, independent orientation and zoom, synchronized reload.
+- **Screenshots**: PNG of the viewport only, to a chosen folder, `Project_Device_Date_Time.png`; one per device in comparison mode.
+- Touch emulation, per-device User-Agent, back/forward/reload, loading bar, connection-error screen, recent projects, remembered settings.
+
+## Run it
+
+```bash
+npm install
+npm run tauri dev        # desktop app
+npm run dev:web          # UI only in a browser with a simulated backend
+```
+
+Requirements: Node 20+, Rust stable, and the Tauri 2 platform prerequisites (Xcode CLT on macOS; WebView2 + MSVC build tools on Windows; webkit2gtk on Linux).
+
+## Test
+
+```bash
+npm run test:all   # typecheck + vitest + cargo test + Playwright
+```
+
+See [docs/TESTING.md](docs/TESTING.md) for the manual checklist, [docs/BUILD.md](docs/BUILD.md) for installers, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEVICES.md](docs/DEVICES.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## Security & privacy
+
+- The terminal runs **with your OS user’s permissions**, exactly like Terminal.app / PowerShell. Only run commands you trust.
+- The frontend can only call a fixed set of typed Tauri commands. It never supplies an executable path (shells are a fixed enum) and there is no “run arbitrary command” bridge beyond the PTY you type into.
+- The preview proxy listens on `127.0.0.1` only, targets loopback/private hosts by default, and **never disables web security**.
+- Everything is stored locally in the app’s config directory (`settings.json`).
