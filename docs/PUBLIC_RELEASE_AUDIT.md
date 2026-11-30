@@ -208,3 +208,23 @@ Missing: `README.es.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, root `SECURITY
 - **G** — re-audit and `docs/PUBLIC_RELEASE_CHECKLIST.md` (PASS/FAIL/BLOCKED/NOT TESTED with evidence).
 
 Note: the brief forbids pushing, but the only place where macOS/Windows builds run is GitHub Actions. CI-dependent items will stay NOT TESTED until the owner authorises a push of this branch.
+
+---
+
+## 13. Phase B progress (2026-11-30)
+
+| Item | State | Evidence |
+|---|---|---|
+| `cargo fmt` applied; clippy `-D warnings` clean | DONE | RAN: `cargo clippy --all-targets -- -D warnings` passes; commit `c26e055` |
+| Proxy: loopback-only by default; LAN/public need “external hosts”; link-local always refused; IPv6 ULA / link-local / IPv4-mapped classified | DONE | RAN: new cargo tests `host_classes`, `link_local_is_refused_…`; 65/65 cargo tests pass |
+| Proxy: only serves requests with its own loopback `Host` (anti DNS-rebinding) | DONE | RAN: `requests_for_another_host_are_refused` (upstream never contacted) |
+| `agent.js` posts only to the host origin (when the browser exposes `ancestorOrigins`) and ignores messages from other origins | DONE (Chromium) | RAN: 42/42 Playwright e2e pass incl. real proxy + agent. WKWebView / WebView2 behaviour NOT TESTED (falls back to `"*"` if `ancestorOrigins` is missing). |
+| Personal domain removed from the external-hosts setting text and LIMITATIONS | DONE | grep; vitest 76/76 |
+| Per-session proxy token | NOT DONE (accepted gap, documented in LIMITATIONS) | — |
+| Resolved-IP re-check for non-`localhost` names | NOT DONE (documented) | — |
+| Proxy size / idle limits | NOT DONE | — |
+| Windows process-tree cleanup test, crash orphans | NOT DONE | needs a Windows machine |
+| iframe origin ≠ app origin regression test | NOT DONE | — |
+| Settings migration for the rename | NOT DONE (belongs with the rename, Phase C) | — |
+
+Behaviour change to be aware of: previewing a LAN address (e.g. `http://192.168.1.20:5173`) now requires enabling external hosts in Settings.
