@@ -440,7 +440,7 @@ impl SessionManager {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))] // the PTY tests drive /bin/sh; Windows PTY behaviour is covered by the manual checklist
 mod tests {
     use super::*;
     use std::sync::mpsc::{channel, Receiver, Sender};
