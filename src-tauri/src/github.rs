@@ -27,7 +27,13 @@ pub enum Outcome {
 fn extra_dirs() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = Vec::new();
     #[cfg(unix)]
-    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/opt/local/bin", "/home/linuxbrew/.linuxbrew/bin"] {
+    for d in [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/opt/local/bin",
+        "/home/linuxbrew/.linuxbrew/bin",
+    ] {
         v.push(PathBuf::from(d));
     }
     #[cfg(windows)]
@@ -50,7 +56,9 @@ fn extra_dirs() -> Vec<PathBuf> {
 
 /// The current PATH followed by the usual install folders (duplicates removed).
 pub fn search_path() -> std::ffi::OsString {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
     for d in extra_dirs() {
         if !dirs.contains(&d) {
             dirs.push(d);
@@ -62,7 +70,9 @@ pub fn search_path() -> std::ffi::OsString {
 fn command(program: &str) -> Command {
     let mut c = Command::new(program);
     // `git` finds `gh` (credential helper) through this PATH, `Command` finds `program` through it.
-    c.env("PATH", search_path()).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    c.env("PATH", search_path())
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -75,12 +85,24 @@ fn command(program: &str) -> Command {
 /// with whatever `gh auth login` already stored.
 fn git() -> Command {
     let mut c = command("git");
-    c.args(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]);
+    c.args([
+        "-c",
+        "credential.helper=",
+        "-c",
+        "credential.helper=!gh auth git-credential",
+    ]);
     c
 }
 
 fn first_line(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("").chars().take(300).collect()
+    String::from_utf8_lossy(bytes)
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(300)
+        .collect()
 }
 
 fn run(mut c: Command) -> Result<Output, String> {
@@ -102,17 +124,25 @@ pub fn safe_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 100
         && !name.starts_with('.')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 pub fn parse_repo_list(json: &str) -> Result<Vec<RepoRef>, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("unexpected output from gh: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| format!("unexpected output from gh: {e}"))?;
     let arr = v.as_array().ok_or("unexpected output from gh")?;
     let mut out: Vec<RepoRef> = arr
         .iter()
-        .filter_map(|r| Some(RepoRef { name: r.get("name")?.as_str()?.to_string(), url: r.get("url")?.as_str()?.to_string() }))
+        .filter_map(|r| {
+            Some(RepoRef {
+                name: r.get("name")?.as_str()?.to_string(),
+                url: r.get("url")?.as_str()?.to_string(),
+            })
+        })
         .collect();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     Ok(out)
 }
 
@@ -125,7 +155,9 @@ pub fn check_tools() -> Result<(), String> {
     })
     .is_err()
     {
-        return Err("Git is not installed. Install it from https://git-scm.com and try again.".into());
+        return Err(
+            "Git is not installed. Install it from https://git-scm.com and try again.".into(),
+        );
     }
     let mut c = command("gh");
     c.args(["auth", "status"]);
@@ -141,7 +173,9 @@ pub fn list_repos(owner: Option<&str>) -> Result<Vec<RepoRef>, String> {
     c.args(["repo", "list"]);
     if let Some(o) = owner.map(str::trim).filter(|o| !o.is_empty()) {
         if !o.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Err(format!("`{o}` is not a valid GitHub user or organisation name"));
+            return Err(format!(
+                "`{o}` is not a valid GitHub user or organisation name"
+            ));
         }
         c.arg(o);
     }
@@ -213,8 +247,24 @@ mod tests {
     use std::fs;
 
     fn sh(dir: &Path, args: &[&str]) {
-        let o = Command::new("git").current_dir(dir).args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).output().unwrap();
-        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        let o = Command::new("git")
+            .current_dir(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            o.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
     }
 
     /// A "remote" with one commit, returned as a file path usable as a clone URL.
@@ -225,13 +275,19 @@ mod tests {
         fs::write(work.join("a.txt"), "1").unwrap();
         sh(&work, &["add", "."]);
         sh(&work, &["commit", "-q", "-m", "one"]);
-        RepoRef { name: name.into(), url: work.to_string_lossy().into_owned() }
+        RepoRef {
+            name: name.into(),
+            url: work.to_string_lossy().into_owned(),
+        }
     }
 
     #[test]
     fn parses_gh_json_sorted_and_ignores_bad_entries() {
         let r = parse_repo_list(r#"[{"name":"b","url":"https://github.com/u/b"},{"name":"A","url":"https://github.com/u/A"},{"nope":1}]"#).unwrap();
-        assert_eq!(r.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "b"]);
+        assert_eq!(
+            r.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(),
+            ["A", "b"]
+        );
         assert!(parse_repo_list("not json").is_err());
         assert!(parse_repo_list("{}").is_err());
     }
@@ -249,9 +305,22 @@ mod tests {
     #[test]
     fn only_plain_names_become_folders() {
         assert!(safe_name("raw-studio") && safe_name("Pano_Studio.v2"));
-        assert!(!safe_name("") && !safe_name("..") && !safe_name(".git") && !safe_name("a/b") && !safe_name("a\\b") && !safe_name("a b"));
+        assert!(
+            !safe_name("")
+                && !safe_name("..")
+                && !safe_name(".git")
+                && !safe_name("a/b")
+                && !safe_name("a\\b")
+                && !safe_name("a b")
+        );
         let d = tempfile::tempdir().unwrap();
-        let o = sync_repo(d.path(), &RepoRef { name: "../evil".into(), url: "x".into() });
+        let o = sync_repo(
+            d.path(),
+            &RepoRef {
+                name: "../evil".into(),
+                url: "x".into(),
+            },
+        );
         assert!(matches!(o, Outcome::Skipped(_)));
         assert!(!d.path().join("../evil").exists());
     }
@@ -298,7 +367,13 @@ mod tests {
         // a plain folder with the same name is left alone
         fs::create_dir(dest.join("plain")).unwrap();
         fs::write(dest.join("plain/keep.txt"), "k").unwrap();
-        let o = sync_repo(&dest, &RepoRef { name: "plain".into(), url: repo.url.clone() });
+        let o = sync_repo(
+            &dest,
+            &RepoRef {
+                name: "plain".into(),
+                url: repo.url.clone(),
+            },
+        );
         assert!(matches!(o, Outcome::Skipped(_)));
         assert!(dest.join("plain/keep.txt").is_file());
     }
@@ -322,9 +397,25 @@ mod tests {
     #[test]
     fn summary_counts_each_outcome() {
         let mut s = Summary::default();
-        for o in [Outcome::Cloned, Outcome::Updated, Outcome::UpToDate, Outcome::UpToDate, Outcome::Skipped("x".into()), Outcome::Failed("y".into())] {
+        for o in [
+            Outcome::Cloned,
+            Outcome::Updated,
+            Outcome::UpToDate,
+            Outcome::UpToDate,
+            Outcome::Skipped("x".into()),
+            Outcome::Failed("y".into()),
+        ] {
             s.add(&o);
         }
-        assert_eq!(s, Summary { cloned: 1, updated: 1, up_to_date: 2, skipped: 1, failed: 1 });
+        assert_eq!(
+            s,
+            Summary {
+                cloned: 1,
+                updated: 1,
+                up_to_date: 2,
+                skipped: 1,
+                failed: 1
+            }
+        );
     }
 }

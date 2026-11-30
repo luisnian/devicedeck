@@ -25,20 +25,33 @@ pub struct LoadResult {
 
 impl Store {
     pub fn new(dir: PathBuf) -> Self {
-        Self { path: dir.join("settings.json") }
+        Self {
+            path: dir.join("settings.json"),
+        }
     }
 
     pub fn load(&self) -> Result<LoadResult, String> {
         match fs::read(&self.path) {
             Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
-                Ok(v) if v.is_object() => Ok(LoadResult { value: v, recovered: false }),
+                Ok(v) if v.is_object() => Ok(LoadResult {
+                    value: v,
+                    recovered: false,
+                }),
                 _ => {
-                    let aside = self.path.with_extension(format!("corrupt-{}.json", unix_secs()));
+                    let aside = self
+                        .path
+                        .with_extension(format!("corrupt-{}.json", unix_secs()));
                     let _ = fs::rename(&self.path, aside);
-                    Ok(LoadResult { value: Value::Null, recovered: true })
+                    Ok(LoadResult {
+                        value: Value::Null,
+                        recovered: true,
+                    })
                 }
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(LoadResult { value: Value::Null, recovered: false }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(LoadResult {
+                value: Value::Null,
+                recovered: false,
+            }),
             Err(e) => Err(format!("cannot read settings: {e}")),
         }
     }
@@ -52,7 +65,8 @@ impl Store {
             return Err("settings are too large".into());
         }
         if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("cannot create settings directory: {e}"))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create settings directory: {e}"))?;
         }
         let tmp = self.path.with_extension("json.tmp");
         fs::write(&tmp, &bytes).map_err(|e| format!("cannot write settings: {e}"))?;
@@ -61,7 +75,10 @@ impl Store {
 }
 
 fn unix_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -102,7 +119,10 @@ mod tests {
         fs::write(d.path().join("settings.json"), b"{not json").unwrap();
         let r = Store::new(d.path().to_path_buf()).load().unwrap();
         assert!(r.value.is_null() && r.recovered);
-        let aside = fs::read_dir(d.path()).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("corrupt"));
+        let aside = fs::read_dir(d.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .any(|e| e.file_name().to_string_lossy().contains("corrupt"));
         assert!(aside);
     }
 

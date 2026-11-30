@@ -6,15 +6,22 @@ use std::time::Duration;
 /// Parse `http://host:port/...` into `(host, port)`.
 pub fn host_port(url: &str) -> Option<(String, u16)> {
     let u = url::Url::parse(url).ok()?;
-    let host = u.host_str()?.trim_matches(|c| c == '[' || c == ']').to_string();
+    let host = u
+        .host_str()?
+        .trim_matches(|c| c == '[' || c == ']')
+        .to_string();
     let port = u.port_or_known_default()?;
     Some((host, port))
 }
 
 /// `true` when something accepts TCP connections at `host:port`.
 pub fn probe_tcp(host: &str, port: u16, timeout: Duration) -> bool {
-    let Ok(addrs) = (host, port).to_socket_addrs() else { return false };
-    addrs.into_iter().any(|a: SocketAddr| TcpStream::connect_timeout(&a, timeout).is_ok())
+    let Ok(addrs) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    addrs
+        .into_iter()
+        .any(|a: SocketAddr| TcpStream::connect_timeout(&a, timeout).is_ok())
 }
 
 pub fn probe_url(url: &str, timeout: Duration) -> bool {
@@ -26,7 +33,8 @@ pub fn probe_url(url: &str, timeout: Duration) -> bool {
 
 /// `true` when anything is listening on `port` on the loopback interfaces.
 pub fn port_in_use(port: u16) -> bool {
-    probe_tcp("127.0.0.1", port, Duration::from_millis(400)) || probe_tcp("::1", port, Duration::from_millis(400))
+    probe_tcp("127.0.0.1", port, Duration::from_millis(400))
+        || probe_tcp("::1", port, Duration::from_millis(400))
 }
 
 #[cfg(test)]
@@ -36,9 +44,15 @@ mod tests {
 
     #[test]
     fn parses_host_and_port() {
-        assert_eq!(host_port("http://localhost:5173/x"), Some(("localhost".into(), 5173)));
+        assert_eq!(
+            host_port("http://localhost:5173/x"),
+            Some(("localhost".into(), 5173))
+        );
         assert_eq!(host_port("http://[::1]:3000/"), Some(("::1".into(), 3000)));
-        assert_eq!(host_port("http://example.test/"), Some(("example.test".into(), 80)));
+        assert_eq!(
+            host_port("http://example.test/"),
+            Some(("example.test".into(), 80))
+        );
         assert_eq!(host_port("nonsense"), None);
     }
 
@@ -47,9 +61,15 @@ mod tests {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         assert!(port_in_use(port));
-        assert!(probe_url(&format!("http://127.0.0.1:{port}/"), Duration::from_millis(500)));
+        assert!(probe_url(
+            &format!("http://127.0.0.1:{port}/"),
+            Duration::from_millis(500)
+        ));
         drop(l);
         assert!(!port_in_use(port));
-        assert!(!probe_url(&format!("http://127.0.0.1:{port}/"), Duration::from_millis(300)));
+        assert!(!probe_url(
+            &format!("http://127.0.0.1:{port}/"),
+            Duration::from_millis(300)
+        ));
     }
 }

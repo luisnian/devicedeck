@@ -32,7 +32,10 @@ static ANSI: LazyLock<Regex> = LazyLock::new(|| {
 const HOST: &str = r"(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\]|(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})|[a-z0-9-]+\.localhost)";
 
 static FULL_URL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"(?i)\bhttps?://{HOST}(?::\d{{2,5}})?(?:/[^\s\x22'<>)\]]*)?")).unwrap()
+    Regex::new(&format!(
+        r"(?i)\bhttps?://{HOST}(?::\d{{2,5}})?(?:/[^\s\x22'<>)\]]*)?"
+    ))
+    .unwrap()
 });
 
 static BARE_URL: LazyLock<Regex> = LazyLock::new(|| {
@@ -104,7 +107,11 @@ pub fn detect_in_line(line: &str) -> Vec<DetectedUrl> {
     let mut out: Vec<DetectedUrl> = Vec::new();
     let push = |raw: String, out: &mut Vec<DetectedUrl>| {
         if let Some((url, loopback)) = normalize(&raw) {
-            let kind = if loopback && !network_line { UrlKind::Local } else { UrlKind::Network };
+            let kind = if loopback && !network_line {
+                UrlKind::Local
+            } else {
+                UrlKind::Network
+            };
             if !out.iter().any(|d| d.url == url) {
                 out.push(DetectedUrl { url, kind });
             }
@@ -157,7 +164,10 @@ mod tests {
 
     fn urls(input: &str) -> Vec<(String, UrlKind)> {
         let mut d = UrlDetector::new();
-        d.feed(input.as_bytes()).into_iter().map(|u| (u.url, u.kind)).collect()
+        d.feed(input.as_bytes())
+            .into_iter()
+            .map(|u| (u.url, u.kind))
+            .collect()
     }
 
     #[test]
@@ -165,23 +175,50 @@ mod tests {
         let out = "\x1b[32m\x1b[1mVITE\x1b[22m v6.0.0\x1b[39m  ready in \x1b[1m320\x1b[22m ms\n\n  \x1b[32m➜\x1b[39m  \x1b[1mLocal\x1b[22m:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m\n  \x1b[32m➜\x1b[39m  \x1b[1mNetwork\x1b[22m: \x1b[36mhttp://192.168.1.20:\x1b[1m5173\x1b[22m/\x1b[39m\n";
         let found = urls(out);
         assert_eq!(found[0], ("http://localhost:5173/".into(), UrlKind::Local));
-        assert_eq!(found[1], ("http://192.168.1.20:5173/".into(), UrlKind::Network));
+        assert_eq!(
+            found[1],
+            ("http://192.168.1.20:5173/".into(), UrlKind::Network)
+        );
     }
 
     #[test]
     fn nextjs_and_cra_and_others() {
-        assert_eq!(urls("   - Local:        http://localhost:3000\n")[0].0, "http://localhost:3000/");
-        assert_eq!(urls("Project is running at: http://localhost:8080/\n")[0].0, "http://localhost:8080/");
-        assert_eq!(urls("Starting development server at http://127.0.0.1:8000/\n")[0].0, "http://127.0.0.1:8000/");
-        assert_eq!(urls("Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...\n")[0].0, "http://localhost:8000/");
-        assert_eq!(urls("  Local    http://localhost:4321/\n")[0].0, "http://localhost:4321/");
-        assert_eq!(urls("* Listening on http://127.0.0.1:3000\n")[0].0, "http://127.0.0.1:3000/");
+        assert_eq!(
+            urls("   - Local:        http://localhost:3000\n")[0].0,
+            "http://localhost:3000/"
+        );
+        assert_eq!(
+            urls("Project is running at: http://localhost:8080/\n")[0].0,
+            "http://localhost:8080/"
+        );
+        assert_eq!(
+            urls("Starting development server at http://127.0.0.1:8000/\n")[0].0,
+            "http://127.0.0.1:8000/"
+        );
+        assert_eq!(
+            urls("Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...\n")[0].0,
+            "http://localhost:8000/"
+        );
+        assert_eq!(
+            urls("  Local    http://localhost:4321/\n")[0].0,
+            "http://localhost:4321/"
+        );
+        assert_eq!(
+            urls("* Listening on http://127.0.0.1:3000\n")[0].0,
+            "http://127.0.0.1:3000/"
+        );
     }
 
     #[test]
     fn bare_host_port() {
-        assert_eq!(urls("server listening on localhost:4000\n")[0].0, "http://localhost:4000/");
-        assert_eq!(urls("started at 127.0.0.1:9229 (debugger)\n")[0].0, "http://127.0.0.1:9229/");
+        assert_eq!(
+            urls("server listening on localhost:4000\n")[0].0,
+            "http://localhost:4000/"
+        );
+        assert_eq!(
+            urls("started at 127.0.0.1:9229 (debugger)\n")[0].0,
+            "http://127.0.0.1:9229/"
+        );
     }
 
     #[test]
@@ -211,7 +248,10 @@ mod tests {
 
     #[test]
     fn ignores_noise_and_remote_hosts() {
-        assert!(urls("[vite] http proxy error: connect ECONNREFUSED http://localhost:9000\n").is_empty());
+        assert!(
+            urls("[vite] http proxy error: connect ECONNREFUSED http://localhost:9000\n")
+                .is_empty()
+        );
         assert!(urls("Docs: https://vitejs.dev/guide\n").is_empty());
         assert!(urls("npm warn deprecated something http://localhost:1234\n").is_empty());
         assert!(urls("no url here\n").is_empty());
@@ -219,11 +259,17 @@ mod tests {
 
     #[test]
     fn trailing_punctuation_is_trimmed() {
-        assert_eq!(urls("Open http://localhost:3000.\n")[0].0, "http://localhost:3000/");
+        assert_eq!(
+            urls("Open http://localhost:3000.\n")[0].0,
+            "http://localhost:3000/"
+        );
     }
 
     #[test]
     fn windows_line_endings() {
-        assert_eq!(urls("Local: http://localhost:5173/\r\n")[0].0, "http://localhost:5173/");
+        assert_eq!(
+            urls("Local: http://localhost:5173/\r\n")[0].0,
+            "http://localhost:5173/"
+        );
     }
 }
