@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 export const FIXTURE_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Fixture</title></head>
 <body style="margin:0;font:16px sans-serif"><style>#sai{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}</style><div id="sai"></div><h1 id="h">Fixture app</h1><div id="info"></div><a id="l2" href="/two">two</a>
-<script>document.title='vw='+innerWidth+'x'+innerHeight;function u(){var c=getComputedStyle(document.getElementById('sai'));document.getElementById('info').textContent=JSON.stringify({w:innerWidth,h:innerHeight,top:c.paddingTop,bottom:c.paddingBottom,tp:navigator.maxTouchPoints,ua:navigator.userAgent})};u();setInterval(u,200)</script></body></html>`;
+<script>document.title='vw='+innerWidth+'x'+innerHeight;var g=null;function u(){navigator.geolocation.getCurrentPosition(function(p){g=p.coords.latitude+','+p.coords.longitude},function(){g=null});var c=getComputedStyle(document.getElementById('sai'));document.getElementById('info').textContent=JSON.stringify({g:g,w:innerWidth,h:innerHeight,top:c.paddingTop,bottom:c.paddingBottom,tp:navigator.maxTouchPoints,ua:navigator.userAgent})};u();setInterval(u,200)</script></body></html>`;
 
 export async function startFixture(): Promise<{ url: string; close: () => Promise<void> }> {
   const server = http.createServer((req, res) => {

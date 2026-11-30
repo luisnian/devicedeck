@@ -15,6 +15,9 @@ Stack: Tauri 2 · Rust · React · TypeScript · Vite · xterm.js · Zustand · 
 - **Safe-area simulation**: `env(safe-area-inset-*)` and `viewport-fit=cover`; overlay distinguishes frame, viewport and safe area.
 - **Comparison mode**: 1–3 devices, shared server/URL, independent orientation and zoom, synchronized reload.
 - **Screenshots**: PNG of the viewport only, to a chosen folder, `Project_Device_Date_Time.png`; one per device in comparison mode.
+- **MacBook Pro 16″** with notch and base: full-screen or a **resizable macOS window** (drag the title bar/edges, presets 1440×900, 1280×800…) to see a desktop app at real window sizes before compiling.
+- **Simulated geolocation** (pin button): preset places or custom lat/lon reach `navigator.geolocation` with no permission prompt.
+- **HTTPS** previews through the proxy (self-signed local certs accepted; public hosts verified).
 - Touch emulation, per-device User-Agent, back/forward/reload, loading bar, connection-error screen, recent projects, remembered settings.
 
 ## Run it

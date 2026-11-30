@@ -20,6 +20,9 @@ E2E runs the UI against a simulated backend (`src/lib/mockBackend.ts`) and the r
 - [ ] Zoom Fit/50/75/100/125/custom; page layout unchanged
 - [ ] Safe-area overlay; page using `env(safe-area-inset-top)` shows inset; landscape differs
 - [ ] 2- and 3-device comparison; reload syncs; per-device orientation/zoom
+- [ ] MacBook Pro 16″: Full screen ↔ Window; presets; drag title bar and edges; page layout follows the window size
+- [ ] Pin button: choose a place → a map/GPS page shows that position without a permission prompt
+- [ ] `https://` local dev server (e.g. Vite with a self-signed cert) loads in Proxy mode; public https needs the external-hosts option
 - [ ] Screenshot: asks for folder once, PNG opens, viewport only, name has device + timestamp
 - [ ] Stop the dev server while previewing → connection error screen; restart recovers
 - [ ] Windows: PowerShell default, cmd selectable, Stop kills the tree

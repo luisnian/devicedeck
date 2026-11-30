@@ -26,6 +26,7 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
   const reloadNonce = useApp((s) => s.reloadNonce);
   const mode = useApp((s) => s.settings.preview.mode);
   const touch = useApp((s) => s.settings.preview.touch);
+  const geo = useApp((s) => s.settings.preview.geo);
   const allowExternal = useApp((s) => s.settings.preview.allowExternal);
   const connection = useApp((s) => s.connection);
   const loading = useApp((s) => !!s.loadingSlots[slotId]);
@@ -35,12 +36,12 @@ export function PreviewFrame({ slotId, profile, orientation }: Props) {
   const [phase, setPhase] = useState<Phase>("opening");
   const [error, setError] = useState<string | null>(null);
   const agentReady = useRef(false);
-  const configRef = useRef<PreviewConfig>(buildPreviewConfig(profile, orientation, touch));
+  const configRef = useRef<PreviewConfig>(buildPreviewConfig(profile, orientation, touch, geo));
   const previewRef = useRef<PreviewInfo | null>(null);
   const urlRef = useRef<string | null>(previewUrl);
   urlRef.current = previewUrl;
 
-  const config = useMemo(() => buildPreviewConfig(profile, orientation, touch), [profile, orientation, touch]);
+  const config = useMemo(() => buildPreviewConfig(profile, orientation, touch, geo), [profile, orientation, touch, geo]);
   configRef.current = config;
 
   const targetOrigin = previewUrl ? originOf(previewUrl) : null;

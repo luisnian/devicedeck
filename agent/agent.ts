@@ -27,6 +27,7 @@ interface AgentConfig {
   platform?: string | null;
   maxTouchPoints?: number;
   devicePixelRatio?: number;
+  geo?: { lat: number; lon: number; accuracy: number } | null;
 }
 
 declare global {
@@ -92,6 +93,57 @@ const MARK = "__pdi";
     s.setProperty("--pdi-sai-bottom", `${i.bottom}px`);
     s.setProperty("--pdi-sai-left", `${i.left}px`);
     return cover;
+  }
+
+  // ── simulated geolocation ──────────────────────────────────────────
+  const realGeo = navigator.geolocation;
+  const realQuery = navigator.permissions?.query?.bind(navigator.permissions);
+  const watchers = new Map<number, PositionCallback>();
+  let watchId = 0;
+  const fakeGeo: Geolocation = {
+    getCurrentPosition(ok) {
+      setTimeout(() => ok(makePosition()), 0);
+    },
+    watchPosition(ok) {
+      const id = ++watchId;
+      watchers.set(id, ok);
+      setTimeout(() => ok(makePosition()), 0);
+      return id;
+    },
+    clearWatch(id: number) {
+      watchers.delete(id);
+    },
+  };
+  function makePosition(): GeolocationPosition {
+    const g = config.geo!;
+    const coords = {
+      latitude: g.lat,
+      longitude: g.lon,
+      accuracy: g.accuracy,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+      toJSON() {
+        return { latitude: g.lat, longitude: g.lon, accuracy: g.accuracy };
+      },
+    };
+    return { coords, timestamp: Date.now(), toJSON: () => ({ coords: coords.toJSON(), timestamp: Date.now() }) } as GeolocationPosition;
+  }
+  function applyGeo() {
+    const on = !!config.geo;
+    try {
+      Object.defineProperty(navigator, "geolocation", { get: () => (on ? fakeGeo : realGeo), configurable: true });
+      if (realQuery && navigator.permissions) {
+        navigator.permissions.query = (d: PermissionDescriptor) =>
+          on && d?.name === "geolocation"
+            ? Promise.resolve({ state: "granted", name: "geolocation", onchange: null, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true } as unknown as PermissionStatus)
+            : realQuery(d);
+      }
+    } catch {
+      /* engine forbids overriding */
+    }
+    if (on) watchers.forEach((cb) => cb(makePosition()));
   }
 
   // ── touch emulation ────────────────────────────────────────────────
@@ -279,6 +331,7 @@ const MARK = "__pdi";
         const c = m.config as Partial<AgentConfig>;
         config = { ...config, ...c, insets: { ...config.insets, ...(c.insets ?? {}) } };
         applyIdentity();
+        applyGeo();
         post({ type: "config-applied", cover: applyInsets() });
         setTouch(!!config.touch);
         break;
@@ -306,6 +359,7 @@ const MARK = "__pdi";
 
   // ── boot ───────────────────────────────────────────────────────────
   applyIdentity();
+  applyGeo();
   applyInsets();
   const reapply = () => {
     const cover = applyInsets();

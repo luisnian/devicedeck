@@ -50,6 +50,8 @@ export interface PreviewConfig {
   platform: string | null;
   maxTouchPoints: number;
   devicePixelRatio: number;
+  /** Simulated location; null/undefined = the page sees the real one. */
+  geo?: { lat: number; lon: number; accuracy: number } | null;
 }
 
 export interface PreviewInfo {

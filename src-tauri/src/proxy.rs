@@ -12,7 +12,10 @@
 //! * tunnel WebSocket upgrades so HMR keeps working.
 //!
 //! The listener binds to 127.0.0.1 on an ephemeral port and only ever connects
-//! to its one validated target. HTTPS upstreams are not supported (see docs).
+//! to its one validated target. HTTP and HTTPS upstreams are supported. Local
+//! (loopback / private-network) HTTPS dev servers usually use self-signed
+//! certificates, so those are accepted; public hosts are verified against the
+//! Mozilla root store.
 
 use bytes::Bytes;
 use http_body_util::{combinators::BoxBody, BodyExt, Empty, Full, Limited};
@@ -29,6 +32,7 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::Duration;
 use tokio::io::copy_bidirectional;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
@@ -51,18 +55,24 @@ fn empty() -> Body {
 pub struct Target {
     pub host: String,
     pub port: u16,
+    /// Talk TLS to the upstream.
+    pub tls: bool,
+    /// Loopback / private-network host (self-signed certificates are accepted).
+    pub local: bool,
 }
 
 impl Target {
     pub fn authority(&self) -> String {
-        if self.host.contains(':') {
-            format!("[{}]:{}", self.host, self.port)
+        let default_port = (self.tls && self.port == 443) || (!self.tls && self.port == 80);
+        let host = if self.host.contains(':') { format!("[{}]", self.host) } else { self.host.clone() };
+        if default_port && !self.local {
+            host
         } else {
-            format!("{}:{}", self.host, self.port)
+            format!("{}:{}", host, self.port)
         }
     }
     pub fn origin(&self) -> String {
-        format!("http://{}", self.authority())
+        format!("{}://{}", if self.tls { "https" } else { "http" }, self.authority())
     }
 }
 
@@ -70,17 +80,15 @@ fn is_private_v4(ip: Ipv4Addr) -> bool {
     ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified()
 }
 
-/// Validate a preview target URL. Only plain-HTTP loopback / private-network
-/// hosts are accepted unless `allow_external` is set.
+/// Validate a preview target URL. Only loopback / private-network hosts are
+/// accepted unless `allow_external` is set.
 pub fn validate_target(url: &str, allow_external: bool) -> Result<(Target, String), String> {
     let u = url::Url::parse(url.trim()).map_err(|_| format!("`{url}` is not a valid URL"))?;
-    match u.scheme() {
-        "http" => {}
-        "https" => {
-            return Err("HTTPS dev servers are not supported by the preview proxy. Use plain http:// or switch the preview to Direct mode in Settings.".into())
-        }
+    let tls = match u.scheme() {
+        "http" => false,
+        "https" => true,
         other => return Err(format!("unsupported URL scheme `{other}`")),
-    }
+    };
     let host = u.host_str().ok_or("the URL has no host")?.trim_matches(|c| c == '[' || c == ']').to_string();
     let local = match host.parse::<IpAddr>() {
         Ok(IpAddr::V4(v4)) => is_private_v4(v4),
@@ -94,13 +102,13 @@ pub fn validate_target(url: &str, allow_external: bool) -> Result<(Target, Strin
         Ok(ip) if ip.is_unspecified() => "127.0.0.1".to_string(),
         _ => host,
     };
-    let port = u.port().unwrap_or(80);
+    let port = u.port().unwrap_or(if tls { 443 } else { 80 });
     let mut path = u.path().to_string();
     if let Some(q) = u.query() {
         path.push('?');
         path.push_str(q);
     }
-    Ok((Target { host, port }, path))
+    Ok((Target { host, port, tls, local }, path))
 }
 
 // ───────────────────────── configuration ─────────────────────────
@@ -128,6 +136,21 @@ pub struct PreviewConfig {
     pub max_touch_points: u32,
     #[serde(default = "default_dpr")]
     pub device_pixel_ratio: f32,
+    /// Simulated geolocation (None = the page sees the real one).
+    #[serde(default)]
+    pub geo: Option<Geo>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct Geo {
+    pub lat: f64,
+    pub lon: f64,
+    #[serde(default = "default_accuracy")]
+    pub accuracy: f64,
+}
+
+fn default_accuracy() -> f64 {
+    10.0
 }
 
 fn default_dpr() -> f32 {
@@ -136,7 +159,7 @@ fn default_dpr() -> f32 {
 
 impl Default for PreviewConfig {
     fn default() -> Self {
-        Self { insets: Insets::default(), touch: false, user_agent: None, platform: None, max_touch_points: 0, device_pixel_ratio: 1.0 }
+        Self { insets: Insets::default(), touch: false, user_agent: None, platform: None, max_touch_points: 0, device_pixel_ratio: 1.0, geo: None }
     }
 }
 
@@ -254,7 +277,7 @@ setTimeout(function(){{location.reload()}},1500)
 }
 
 const HOP_BY_HOP: &[&str] = &["connection", "keep-alive", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"];
-const STRIPPED_RESPONSE: &[&str] = &["x-frame-options", "cross-origin-embedder-policy", "cross-origin-opener-policy"];
+const STRIPPED_RESPONSE: &[&str] = &["x-frame-options", "strict-transport-security", "cross-origin-embedder-policy", "cross-origin-opener-policy"];
 
 async fn handle(state: Arc<ProxyState>, req: Request<Incoming>) -> Result<Response<Body>, Infallible> {
     let path = req.uri().path().to_string();
@@ -271,6 +294,104 @@ async fn handle(state: Arc<ProxyState>, req: Request<Incoming>) -> Result<Respon
         Ok(r) => Ok(r),
         Err(msg) => Ok(error_page(&state.target, StatusCode::BAD_GATEWAY, &msg)),
     }
+}
+
+// ───────────────────────── upstream connection ─────────────────────────
+
+trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
+
+fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
+/// Accepts any certificate. Only ever used for loopback / private-network
+/// targets, where the dev server's certificate is typically self-signed.
+#[derive(Debug)]
+struct AcceptAnyCert(Arc<rustls::crypto::CryptoProvider>);
+
+impl rustls::client::danger::ServerCertVerifier for AcceptAnyCert {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &rustls::pki_types::CertificateDer<'_>,
+        _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+        _server_name: &rustls::pki_types::ServerName<'_>,
+        _ocsp: &[u8],
+        _now: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+static TLS_VERIFIED: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| {
+    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let mut c = rustls::ClientConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .expect("tls versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    c.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Arc::new(c)
+});
+
+static TLS_LOCAL: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| {
+    let p = provider();
+    let mut c = rustls::ClientConfig::builder_with_provider(p.clone())
+        .with_safe_default_protocol_versions()
+        .expect("tls versions")
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AcceptAnyCert(p)))
+        .with_no_client_auth();
+    c.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Arc::new(c)
+});
+
+async fn connect_upstream(target: &Target) -> Result<Box<dyn Io>, String> {
+    let tcp = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect((target.host.as_str(), target.port)))
+        .await
+        .map_err(|_| "connection timed out".to_string())?
+        .map_err(|e| format!("connection failed: {e}"))?;
+    if !target.tls {
+        return Ok(Box::new(tcp));
+    }
+    let cfg = if target.local { TLS_LOCAL.clone() } else { TLS_VERIFIED.clone() };
+    let name = rustls::pki_types::ServerName::try_from(target.host.clone()).map_err(|e| format!("invalid TLS server name: {e}"))?;
+    let tls = tokio::time::timeout(Duration::from_secs(8), tokio_rustls::TlsConnector::from(cfg).connect(name, tcp))
+        .await
+        .map_err(|_| "TLS handshake timed out".to_string())?
+        .map_err(|e| format!("TLS handshake failed: {e}"))?;
+    Ok(Box::new(tls))
+}
+
+/// Make cookies from the upstream usable on the plain-HTTP loopback origin.
+fn rewrite_set_cookie(v: &str) -> String {
+    v.split(';')
+        .map(str::trim)
+        .filter(|p| {
+            let l = p.to_ascii_lowercase();
+            !(l == "secure" || l.starts_with("domain="))
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 async fn forward(state: &Arc<ProxyState>, mut req: Request<Incoming>) -> Result<Response<Body>, String> {
@@ -310,10 +431,7 @@ async fn forward(state: &Arc<ProxyState>, mut req: Request<Incoming>) -> Result<
     let mut up_req = Request::builder().method(parts.method.clone()).uri(pq).version(Version::HTTP_11).body(body).map_err(|e| e.to_string())?;
     *up_req.headers_mut() = headers;
 
-    let stream = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect((target.host.as_str(), target.port)))
-        .await
-        .map_err(|_| "connection timed out".to_string())?
-        .map_err(|e| format!("connection failed: {e}"))?;
+    let stream = connect_upstream(target).await?;
     let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await.map_err(|e| e.to_string())?;
     tokio::spawn(async move {
         let _ = conn.with_upgrades().await;
@@ -345,6 +463,15 @@ async fn forward(state: &Arc<ProxyState>, mut req: Request<Incoming>) -> Result<
     }
     for h in STRIPPED_RESPONSE {
         rparts.headers.remove(HeaderName::from_static(h));
+    }
+    let cookies: Vec<String> = rparts.headers.get_all(header::SET_COOKIE).iter().filter_map(|v| v.to_str().ok()).map(rewrite_set_cookie).collect();
+    if !cookies.is_empty() {
+        rparts.headers.remove(header::SET_COOKIE);
+        for c in cookies {
+            if let Ok(v) = HeaderValue::from_str(&c) {
+                rparts.headers.append(header::SET_COOKIE, v);
+            }
+        }
     }
     if let Some(csp) = rparts.headers.get(header::CONTENT_SECURITY_POLICY).and_then(|v| v.to_str().ok()).map(String::from) {
         match strip_frame_ancestors(&csp).and_then(|s| HeaderValue::from_str(&s).ok()) {
@@ -396,6 +523,10 @@ async fn forward(state: &Arc<ProxyState>, mut req: Request<Incoming>) -> Result<
     let new_body: Bytes = match std::str::from_utf8(&bytes) {
         Ok(text) => {
             let mut s = rewrite_safe_area(text);
+            if target.tls {
+                // Absolute links to the real origin would bypass the proxy (and be blocked by CORS).
+                s = s.replace(&target.origin(), &state.proxy_origin());
+            }
             if kind == Kind::Html {
                 s = inject_agent(&s, &config_json(&cfg));
             }
@@ -487,7 +618,11 @@ mod tests {
         assert_eq!(validate_target("http://0.0.0.0:8000/", false).unwrap().0.host, "127.0.0.1");
         assert!(validate_target("http://example.com/", false).is_err());
         assert!(validate_target("http://example.com/", true).is_ok());
-        assert!(validate_target("https://localhost:3000/", false).unwrap_err().contains("HTTPS"));
+        let (t, _) = validate_target("https://localhost:3000/x", false).unwrap();
+        assert!(t.tls && t.local && t.origin() == "https://localhost:3000");
+        let (t, _) = validate_target("https://pdi.example.com/", true).unwrap();
+        assert!(t.tls && !t.local && t.port == 443 && t.origin() == "https://pdi.example.com");
+        assert!(validate_target("https://pdi.example.com/", false).is_err());
         assert!(validate_target("file:///etc/passwd", false).is_err());
         assert!(validate_target("javascript:alert(1)", false).is_err());
         assert!(validate_target("nonsense", false).is_err());
@@ -601,6 +736,7 @@ mod tests {
             platform: Some("iPhone".into()),
             max_touch_points: 5,
             device_pixel_ratio: 3.0,
+            geo: None,
         }
     }
 
@@ -619,7 +755,7 @@ mod tests {
             )
         })
         .await;
-        let proxy = start(Target { host: "127.0.0.1".into(), port: up }, cfg()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: up, tls: false, local: true }, cfg()).await.unwrap();
         let (head, body) = get(proxy.port, "/").await;
         let body = String::from_utf8(body).unwrap();
         assert!(body.contains("/__pdi__/agent.js"));
@@ -649,7 +785,7 @@ mod tests {
             }
         })
         .await;
-        let proxy = start(Target { host: "127.0.0.1".into(), port: up }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: up, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         assert_eq!(String::from_utf8(get(proxy.port, "/a.css").await.1).unwrap(), "a{top:var(--pdi-sai-top)}");
         assert!(String::from_utf8(get(proxy.port, "/a.js").await.1).unwrap().contains("var(--pdi-sai-left)"));
         assert_eq!(get(proxy.port, "/img.png").await.1, png);
@@ -660,7 +796,7 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let dead = l.local_addr().unwrap().port();
         drop(l);
-        let proxy = start(Target { host: "127.0.0.1".into(), port: dead }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: dead, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         let (head, body) = get(proxy.port, "/").await;
         assert!(head.starts_with("HTTP/1.1 502"));
         let body = String::from_utf8(body).unwrap();
@@ -669,7 +805,7 @@ mod tests {
 
     #[tokio::test]
     async fn agent_script_is_served_by_the_proxy() {
-        let proxy = start(Target { host: "127.0.0.1".into(), port: 9 }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: 9, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         let (head, body) = get(proxy.port, "/__pdi__/agent.js").await;
         assert!(head.contains("200"));
         assert_eq!(body, AGENT_JS.as_bytes());
@@ -682,7 +818,7 @@ mod tests {
             http_response("302 Found", &[("Location", &format!("http://{host}/login?next=1"))], b"")
         })
         .await;
-        let proxy = start(Target { host: "127.0.0.1".into(), port: up }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: up, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         let (head, _) = get(proxy.port, "/").await;
         assert!(head.contains("ocation: /login?next=1"), "head was {head}");
     }
@@ -693,7 +829,7 @@ mod tests {
             b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: abc\r\n\r\n".to_vec()
         })
         .await;
-        let proxy = start(Target { host: "127.0.0.1".into(), port: up }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: up, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         let mut s = TcpStream::connect(("127.0.0.1", proxy.port)).await.unwrap();
         s.write_all(
             b"GET /?token=1 HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: vite-hmr\r\n\r\n",
@@ -715,10 +851,90 @@ mod tests {
 
     #[tokio::test]
     async fn stop_closes_the_listener() {
-        let proxy = start(Target { host: "127.0.0.1".into(), port: 9 }, PreviewConfig::default()).await.unwrap();
+        let proxy = start(Target { host: "127.0.0.1".into(), port: 9, tls: false, local: true }, PreviewConfig::default()).await.unwrap();
         let port = proxy.port;
         proxy.stop();
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
+    }
+
+    // ── HTTPS upstream ──
+    async fn spawn_tls_upstream(body: &'static str, extra_headers: &'static str) -> u16 {
+        // `{ORIGIN}` in the body is replaced by the server's own https origin.
+        use tokio::io::AsyncWriteExt as _;
+        let key = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string(), "localhost".to_string()]).unwrap();
+        let cert = key.cert.der().clone();
+        let pk = rustls::pki_types::PrivateKeyDer::try_from(key.key_pair.serialize_der()).unwrap();
+        let cfg = rustls::ServerConfig::builder_with_provider(provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], pk)
+            .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(cfg));
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let body: String = body.replace("{ORIGIN}", &format!("https://127.0.0.1:{port}"));
+        tokio::spawn(async move {
+            loop {
+                let Ok((tcp, _)) = l.accept().await else { return };
+                let acceptor = acceptor.clone();
+                let body = body.clone();
+                tokio::spawn(async move {
+                    let Ok(mut tls) = acceptor.accept(tcp).await else { return };
+                    let mut buf = [0u8; 4096];
+                    let _ = tokio::io::AsyncReadExt::read(&mut tls, &mut buf).await;
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = tls.write_all(resp.as_bytes()).await;
+                    let _ = tls.shutdown().await;
+                });
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn https_upstream_with_self_signed_cert_is_proxied_and_rewritten() {
+        let up = spawn_tls_upstream(
+            "<html><head></head><body>secure</body></html>",
+            "Set-Cookie: sid=1; Path=/; Secure; HttpOnly; Domain=example.com\r\nStrict-Transport-security: max-age=1\r\n",
+        )
+        .await;
+        let proxy = start(Target { host: "127.0.0.1".into(), port: up, tls: true, local: true }, cfg()).await.unwrap();
+        let (head, body) = get(proxy.port, "/").await;
+        let body = String::from_utf8(body).unwrap();
+        assert!(body.contains("secure") && body.contains("/__pdi__/agent.js"));
+        let lh = head.to_ascii_lowercase();
+        assert!(lh.contains("set-cookie: sid=1; path=/; httponly"), "{lh}");
+        assert!(!lh.contains("secure;") && !lh.contains("domain="));
+        assert!(!lh.contains("strict-transport-security"));
+    }
+
+    #[tokio::test]
+    async fn https_absolute_links_to_the_target_origin_go_through_the_proxy() {
+        let up = spawn_tls_upstream("<html><head></head><body><a href=\"{ORIGIN}/x\">l</a></body></html>", "").await;
+        let t = Target { host: "127.0.0.1".into(), port: up, tls: true, local: true };
+        assert_eq!(t.origin(), format!("https://127.0.0.1:{up}"));
+        let proxy = start(t, cfg()).await.unwrap();
+        let (_, body) = get(proxy.port, "/").await;
+        let body = String::from_utf8(body).unwrap();
+        assert!(body.contains(&format!("href=\"http://127.0.0.1:{}/x\"", proxy.port)), "{body}");
+        assert!(!body.contains(&format!("https://127.0.0.1:{up}")));
+    }
+
+    #[tokio::test]
+    async fn public_https_hosts_are_verified() {
+        let up = spawn_tls_upstream("<html></html>", "").await;
+        let t = Target { host: "127.0.0.1".into(), port: up, tls: true, local: false };
+        let err = connect_upstream(&t).await.err().expect("self-signed cert must be rejected for non-local targets");
+        assert!(err.contains("TLS handshake failed"), "{err}");
+    }
+
+    #[test]
+    fn set_cookie_is_made_usable_on_http_loopback() {
+        assert_eq!(rewrite_set_cookie("a=b; Path=/; Secure; SameSite=Lax; Domain=x.com"), "a=b; Path=/; SameSite=Lax");
     }
 }

@@ -22,4 +22,6 @@ Safe-area insets, bezels and cutout shapes are **approximations** of real hardwa
 To add a device: add an entry to `DEVICES` (id, display, frame, safeArea, sources) and the tests in `tests/devices.test.ts` will validate its geometry.
 
 ## MacBook Pro 16″ (laptop profile)
-Native 3456×2234 at 254 ppi is published by Apple. The viewport is macOS's **default scaled mode** (1728×1117 @2×, derived; users can change it in System Settings). It is drawn as a full-screen app: menu bar, window title bar and Dock are not shown, so a normal window has less room. Orientation is fixed, touch emulation is off and the User-Agent is macOS Safari. Notch size, bezel and base are approximations. Use it to check how a desktop app (e.g. RAW Studio) lays out on a 16″ screen before compiling.
+Native 3456×2234 at 254 ppi is published by Apple. The viewport is macOS's **default scaled mode** (1728×1117 @2×, derived; users can change it in System Settings). It is drawn as a full-screen app: menu bar, window title bar and Dock are not shown, so a normal window has less room. Orientation is fixed, touch emulation is off and the User-Agent is macOS Safari. Notch size, bezel and base are approximations. **Window mode** (`src/devices/window.ts`): the laptop can show a draggable, resizable window instead of a full-screen app. The window’s content size is the CSS viewport the page sees; the menu bar and title bar sizes are approximations.
+
+Use it to check how a desktop app (e.g. RAW Studio) lays out on a 16″ screen before compiling.

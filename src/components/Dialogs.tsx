@@ -128,7 +128,7 @@ export function SettingsDialog() {
               data-testid="mode-proxy"
             />
             <span>
-              <b>Proxy (recommended)</b> — safe-area simulation, touch emulation, per-device User-Agent, screenshots and navigation state. Loopback-only; never disables web security.
+              <b>Proxy (recommended)</b> — safe-area simulation, touch emulation, per-device User-Agent, screenshots and navigation state. Local http/https dev servers by default (self-signed certificates accepted); never disables web security.
             </span>
           </label>
           <label className="field field-row">
@@ -140,7 +140,7 @@ export function SettingsDialog() {
               data-testid="mode-direct"
             />
             <span>
-              <b>Direct</b> — loads the dev server URL as-is (also https://). No safe-area, touch, UA or screenshots.
+              <b>Direct</b> — loads the URL as-is, with no proxy. No safe-area, touch, UA, simulated location or screenshots.
             </span>
           </label>
           <label className="field field-row">
@@ -149,7 +149,7 @@ export function SettingsDialog() {
               checked={settings.preview.allowExternal}
               onChange={(e) => update((s) => void (s.preview.allowExternal = e.target.checked))}
             />
-            <span>Allow previewing non-local hosts through the proxy (traffic leaves this computer)</span>
+            <span>Allow previewing public hosts such as https://pdi.luisnietofoto.com through the proxy (traffic leaves this computer)</span>
           </label>
         </section>
 

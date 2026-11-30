@@ -25,6 +25,8 @@ Native child webviews cannot be framed, scaled with an unchanged CSS viewport, o
 - tunnels WebSockets (HMR) and makes redirects relative.
 
 The agent (`agent/agent.ts`) overrides `navigator` identity, emulates touch from mouse, reports navigation, handles reload/back/forward and renders screenshots (`html-to-image`). Messages are tagged `__pdi:1` and validated by `event.source` and `event.origin`.
+HTTP and HTTPS upstreams are supported: the proxy opens TLS itself (rustls). Loopback/private targets accept self-signed certificates; public targets are verified against webpki roots. For HTTPS targets it also strips `Secure`/`Domain` from `Set-Cookie`, drops HSTS, and rewrites absolute links to the real origin to the proxy origin.
+The agent also simulates `navigator.geolocation` (and the geolocation permission query) from the config the host sends.
 **Direct mode** loads the URL as-is (also HTTPS) without these features.
 
 ## Geometry

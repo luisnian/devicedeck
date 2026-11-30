@@ -1,3 +1,4 @@
+import type { DesktopWindow } from "../devices/window";
 import { DEFAULT_DEVICE_ID, DEVICES } from "../devices/registry";
 import type { Orientation, Zoom } from "../devices/types";
 import { clampZoom } from "../devices/geometry";
@@ -24,6 +25,8 @@ export interface SlotSettings {
   orientation: Orientation;
   zoom: Zoom;
   custom?: CustomDevice;
+  /** Laptops only: null/absent = full-screen app, otherwise a resizable macOS window. */
+  window?: DesktopWindow | null;
 }
 
 export interface Settings {
@@ -37,10 +40,27 @@ export interface Settings {
     systemUi: boolean;
     touch: boolean;
     allowExternal: boolean;
+    geo: GeoSettings;
   };
   screenshots: { dir: string | null };
   terminal: { shell: ShellChoice; fontSize: number; history: string[]; serverHistory: string[] };
 }
+
+export interface GeoSettings {
+  enabled: boolean;
+  lat: number;
+  lon: number;
+  label: string;
+}
+
+export const GEO_PRESETS: readonly { label: string; lat: number; lon: number }[] = [
+  { label: "Donostia – La Concha", lat: 43.3183, lon: -1.9812 },
+  { label: "Monte Igueldo", lat: 43.3086, lon: -2.0397 },
+  { label: "Sierra de Urbasa", lat: 42.8333, lon: -2.1 },
+  { label: "Madrid – Puerta del Sol", lat: 40.4169, lon: -3.7035 },
+  { label: "Barcelona – Sagrada Família", lat: 41.4036, lon: 2.1744 },
+  { label: "Cabo Norte (Noruega)", lat: 71.1695, lon: 25.7838 },
+];
 
 export const MIN_SIDEBAR_RATIO = 0.2;
 export const MAX_SIDEBAR_RATIO = 0.6;
@@ -62,9 +82,19 @@ export function defaultSettings(): Settings {
         { deviceId: "ipad-mini", orientation: "portrait", zoom: "fit" },
       ],
     },
-    preview: { mode: "proxy", safeAreaOverlay: false, systemUi: true, touch: true, allowExternal: false },
+    preview: { mode: "proxy", safeAreaOverlay: false, systemUi: true, touch: true, allowExternal: false, geo: { enabled: false, lat: GEO_PRESETS[0].lat, lon: GEO_PRESETS[0].lon, label: GEO_PRESETS[0].label } },
     screenshots: { dir: null },
     terminal: { shell: "default", fontSize: 12.5, history: [], serverHistory: [] },
+  };
+}
+
+function normalizeGeo(v: unknown, d: GeoSettings): GeoSettings {
+  if (!isObj(v)) return d;
+  return {
+    enabled: bool(v.enabled, d.enabled),
+    lat: num(v.lat, d.lat, -90, 90),
+    lon: num(v.lon, d.lon, -180, 180),
+    label: typeof v.label === "string" ? v.label.slice(0, 60) : d.label,
   };
 }
 
@@ -119,6 +149,9 @@ export function normalizeSettings(raw: unknown): Settings {
         orientation: s.orientation === "landscape" ? "landscape" : "portrait",
         zoom: s.zoom === "fit" || s.zoom === undefined ? "fit" : typeof s.zoom === "number" ? clampZoom(s.zoom) : "fit",
         ...(custom ? { custom } : {}),
+        ...(isObj(s.window)
+          ? { window: { w: num(s.window.w, 1280, 100, 10000), h: num(s.window.h, 800, 100, 10000), x: num(s.window.x, 0, 0, 10000), y: num(s.window.y, 0, 0, 10000) } }
+          : {}),
       };
     });
   }
@@ -130,6 +163,7 @@ export function normalizeSettings(raw: unknown): Settings {
     systemUi: bool(preview.systemUi, d.preview.systemUi),
     touch: bool(preview.touch, d.preview.touch),
     allowExternal: bool(preview.allowExternal, d.preview.allowExternal),
+    geo: normalizeGeo(preview.geo, d.preview.geo),
   };
 
   d.screenshots.dir = str(isObj(raw.screenshots) ? raw.screenshots.dir : null, null);

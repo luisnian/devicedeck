@@ -2,7 +2,9 @@
 
 - **Not real Safari.** Previews run in the OS webview (WKWebView on macOS, WebView2 on Windows). Frames and viewports are exact; rendering engine quirks, iOS-only APIs, real touch/gesture physics and the iOS keyboard are not reproduced.
 - **Safe-area and bezel values are approximations** (labelled “approximate”). Dynamic Island/notch shapes are stylised.
-- **HTTPS dev servers** are not supported in Proxy mode (use Direct mode: no safe-area/touch/UA/screenshots).
+- **HTTPS** works in Proxy mode. Local servers (`localhost`, private IPs) may use self-signed certificates, which are accepted; public hosts (e.g. `https://pdi.luisnietofoto.com`, after enabling external hosts in Settings) are verified against the Mozilla root store, so a corporate/MITM CA is rejected (use Direct mode). `Secure`/`Domain` are stripped from cookies and absolute links to the real origin are rewritten to the proxy so the page keeps working on `http://127.0.0.1`; sites that hard-code other origins, use HSTS preload-only behaviour or depend on third-party cookies may still misbehave.
+- **Simulated location** replaces `navigator.geolocation` and the `geolocation` permission query only; it does not affect IP-based location, Wi-Fi/Bluetooth APIs or native app geolocation.
+- **Laptop window mode** is an approximation: the menu bar (37 pt), title bar (28 pt) and traffic lights are drawn from typical macOS sizes, there is no Dock, and window content never exceeds the desktop area. It shows the web content, not a native Tauri window (no native menus, title-bar overlay or WKWebView-specific behaviour).
 - **Compressed upstream responses** are requested uncompressed; a server that ignores that has HTML left un-rewritten.
 - **Third-party cookies/storage inside iframes** may be restricted by the webview.
 - **Screenshots** are rendered from the DOM (`html-to-image`): inner scroll containers keep their top position, and some CSS (backdrop-filter, cross-origin images/fonts, video, canvas/WebGL) can render differently.

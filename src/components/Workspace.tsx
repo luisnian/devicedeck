@@ -17,6 +17,9 @@ import {
 } from "../devices/geometry";
 import type { DeviceProfile } from "../devices/types";
 import { useClickOutside, useElementSize } from "../hooks";
+import { GEO_PRESETS } from "../state/settings";
+import { ScreenContent } from "./ScreenContent";
+import { centerWindow, desktopArea, windowPresets } from "../devices/window";
 import { getBackend } from "../lib/bridge";
 import { postToAll } from "../lib/previewBus";
 import { shortUrl } from "../lib/url";
@@ -38,6 +41,7 @@ import {
   IconShield,
   IconStatusBar,
   IconLaptop,
+  IconPin,
   IconTablet,
   IconTouch,
 } from "./Icons";
@@ -195,6 +199,76 @@ function ZoomControl({ index, scale }: { index: number; scale: number }) {
   );
 }
 
+function WindowControl({ index }: { index: number }) {
+  const profile = useApp((s) => s.slotProfile(index));
+  const win = useApp((s) => s.settings.devices.slots[index].window ?? null);
+  const update = useApp((s) => s.update);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setOpen(false), open);
+  const [cw, setCw] = useState("1280");
+  const [ch, setCh] = useState("800");
+  if (profile.family !== "mac") return null;
+  const screen = { width: profile.display.widthPt, height: profile.display.heightPt };
+  const { maxContent } = desktopArea(screen);
+  const set = (w: number, h: number) => {
+    update((s) => void (s.devices.slots[index].window = centerWindow(w, h, screen)));
+    setOpen(false);
+  };
+  return (
+    <div className="popover-host" ref={ref}>
+      <button className="btn btn-select" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} data-testid={`window-button-${index}`}>
+        <IconLaptop />
+        <span className="btn-label">{win ? `Window ${win.w}×${win.h}` : "Full screen"}</span>
+        <IconChevron size={12} />
+      </button>
+      {open && (
+        <div className="popover window-menu" role="menu" data-testid="window-menu">
+          <button
+            className={`menu-item ${!win ? "is-active" : ""}`}
+            onClick={() => {
+              update((s) => void (s.devices.slots[index].window = null));
+              setOpen(false);
+            }}
+            data-testid="window-fullscreen"
+          >
+            <span className="menu-main">Full screen</span>
+            <span className="menu-sub">
+              {screen.width}×{screen.height}
+            </span>
+          </button>
+          <div className="menu-heading">Window</div>
+          {windowPresets(screen).map((p) => (
+            <button key={p.label} className="menu-item" onClick={() => set(p.w, p.h)} data-testid={`window-preset-${p.w}x${p.h}`}>
+              <span className="menu-main">{p.label}</span>
+              <span className="menu-sub">
+                {p.w}×{p.h}
+              </span>
+            </button>
+          ))}
+          <div className="menu-heading">Custom content size</div>
+          <div className="custom-device">
+            <label>
+              <span>W (pt)</span>
+              <input type="number" value={cw} onChange={(e) => setCw(e.target.value)} data-testid="window-w" />
+            </label>
+            <label>
+              <span>H (pt)</span>
+              <input type="number" value={ch} onChange={(e) => setCh(e.target.value)} data-testid="window-h" />
+            </label>
+            <button className="btn btn-small" disabled={!(Number(cw) > 0 && Number(ch) > 0)} onClick={() => set(Number(cw), Number(ch))} data-testid="window-apply">
+              Apply
+            </button>
+          </div>
+          <p className="menu-note">
+            Drag the title bar to move, any edge to resize. Largest content box: {maxContent.width}×{maxContent.height}. Menu bar and title bar are approximations.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SlotControls({ index, scale }: { index: number; scale: number }) {
   const orientation = useApp((s) => s.settings.devices.slots[index].orientation);
   const fixed = useApp((s) => !!s.slotProfile(index).fixedOrientation);
@@ -212,6 +286,7 @@ function SlotControls({ index, scale }: { index: number; scale: number }) {
       >
         <IconRotate />
       </button>
+      <WindowControl index={index} />
       <ZoomControl index={index} scale={scale} />
     </div>
   );
@@ -235,6 +310,8 @@ function SlotView({ index }: { index: number }) {
   const padded = paddedOuter(layout);
   const fit = fitScale(padded, area, 40);
   const scale = resolveScale(slot.zoom, fit);
+  const update = useApp((s) => s.update);
+  const project = useApp((s) => s.activeProject()?.name);
   const reportScale = useSlotScales((st) => st.set);
   useEffect(() => reportScale(index, scale), [index, scale, reportScale]);
 
@@ -248,7 +325,15 @@ function SlotView({ index }: { index: number }) {
       <div className="slot-area" ref={areaRef}>
         <div className="slot-scroll">
           <DeviceFrame profile={profile} layout={layout} scale={scale} showSafeArea={showSafe} showSystemUi={showUi} cover={cover}>
-            <PreviewFrame slotId={`slot-${index}`} profile={profile} orientation={slot.orientation} />
+            <ScreenContent
+              screen={layout.viewport}
+              win={profile.family === "mac" ? (slot.window ?? null) : null}
+              scale={scale}
+              title={project ?? "App"}
+              onChange={(w) => update((s) => void (s.devices.slots[index].window = w))}
+            >
+              <PreviewFrame slotId={`slot-${index}`} profile={profile} orientation={slot.orientation} />
+            </ScreenContent>
           </DeviceFrame>
         </div>
       </div>
@@ -262,6 +347,7 @@ function SlotView({ index }: { index: number }) {
           {infoOpen && <SpecPopover profile={profile} orientation={slot.orientation} />}
         </div>
         <div className="caption-dims" data-testid={`caption-dims-${index}`}>
+          {profile.family === "mac" && slot.window ? `Window ${slot.window.w}×${slot.window.h} pt · screen ` : ""}
           {describeDisplay(profile, slot.orientation)} · {profile.fixedOrientation ? "landscape" : slot.orientation} · {Math.round(scale * 100)}%
         </div>
         {showSafe && (
@@ -381,6 +467,86 @@ function Toggle({ on, onClick, label, testid, children }: { on: boolean; onClick
   );
 }
 
+function GeoControl() {
+  const geo = useApp((s) => s.settings.preview.geo);
+  const update = useApp((s) => s.update);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setOpen(false), open);
+  const [lat, setLat] = useState(String(geo.lat));
+  const [lon, setLon] = useState(String(geo.lon));
+  const valid = (v: string, lim: number) => v.trim() !== "" && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= lim;
+  const setPlace = (label: string, la: number, lo: number) => {
+    setLat(String(la));
+    setLon(String(lo));
+    update((s) => {
+      s.preview.geo = { enabled: true, lat: la, lon: lo, label };
+    });
+  };
+
+  return (
+    <div className="popover-host" ref={ref}>
+      <button
+        className={`btn btn-icon ${geo.enabled ? "is-on" : ""}`}
+        aria-pressed={geo.enabled}
+        aria-label="Simulated location"
+        title={geo.enabled ? `Simulated location: ${geo.label}` : "Simulate location (GPS)"}
+        onClick={() => setOpen(!open)}
+        data-testid="geo-button"
+      >
+        <IconPin />
+      </button>
+      {open && (
+        <div className="popover geo-menu" style={{ right: 0, left: "auto" }} data-testid="geo-menu">
+          <label className="geo-toggle">
+            <input
+              type="checkbox"
+              checked={geo.enabled}
+              onChange={(e) => update((s) => void (s.preview.geo.enabled = e.target.checked))}
+              data-testid="geo-enabled"
+            />
+            <span>Simulate location</span>
+          </label>
+          <p className="menu-note">Pages calling <code>navigator.geolocation</code> get this position, with no permission prompt. Needs Proxy mode.</p>
+          <div className="menu-heading">Places</div>
+          {GEO_PRESETS.map((p) => (
+            <button
+              key={p.label}
+              className={`menu-item ${geo.enabled && geo.label === p.label ? "is-active" : ""}`}
+              onClick={() => setPlace(p.label, p.lat, p.lon)}
+              data-testid={`geo-preset-${p.label.split(" ")[0].toLowerCase()}`}
+            >
+              <span className="menu-main">{p.label}</span>
+              <span className="menu-sub">
+                {p.lat.toFixed(3)}, {p.lon.toFixed(3)}
+              </span>
+            </button>
+          ))}
+          <div className="menu-heading">Custom</div>
+          <div className="custom-device">
+            <label>
+              <span>Latitude</span>
+              <input value={lat} onChange={(e) => setLat(e.target.value)} inputMode="decimal" data-testid="geo-lat" />
+            </label>
+            <label>
+              <span>Longitude</span>
+              <input value={lon} onChange={(e) => setLon(e.target.value)} inputMode="decimal" data-testid="geo-lon" />
+            </label>
+            <button
+              className="btn btn-small"
+              disabled={!valid(lat, 90) || !valid(lon, 180)}
+              onClick={() => setPlace("Custom", Number(lat), Number(lon))}
+              data-testid="geo-apply"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Toolbar({ scale0 }: { scale0: number }) {
   const count = useApp((s) => s.settings.devices.count);
   const preview = useApp((s) => s.settings.preview);
@@ -411,6 +577,7 @@ function Toolbar({ scale0 }: { scale0: number }) {
       <Toggle on={preview.safeAreaOverlay} label="Show safe area" testid="toggle-safe-area" onClick={() => update((s) => void (s.preview.safeAreaOverlay = !s.preview.safeAreaOverlay))}>
         <IconShield />
       </Toggle>
+      <GeoControl />
       <Toggle on={preview.touch} label="Touch emulation" testid="toggle-touch" onClick={() => update((s) => void (s.preview.touch = !s.preview.touch))}>
         <IconTouch />
       </Toggle>

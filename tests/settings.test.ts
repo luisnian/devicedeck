@@ -97,3 +97,12 @@ describe("settings persistence", () => {
     expect(normalizeSettings({ terminal: { shell: "pwsh" } }).terminal.shell).toBe("pwsh");
   });
 });
+
+describe("geo settings", () => {
+  it("defaults to disabled and clamps out-of-range values", () => {
+    const d = normalizeSettings(null);
+    expect(d.preview.geo.enabled).toBe(false);
+    const s = normalizeSettings({ preview: { geo: { enabled: true, lat: 999, lon: -999, label: "x" } } });
+    expect(s.preview.geo).toEqual({ enabled: true, lat: 90, lon: -180, label: "x" });
+  });
+});

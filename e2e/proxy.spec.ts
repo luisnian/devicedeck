@@ -21,7 +21,7 @@ const open = async (page: Page, extra = "") => {
 const info = async (page: Page, slot = 0) => {
   const f = page.frameLocator(`[data-testid="preview-iframe-slot-${slot}"]`);
   await expect(f.locator("#info")).not.toBeEmpty({ timeout: 10000 });
-  return JSON.parse((await f.locator("#info").textContent())!) as { w: number; h: number; top: string; bottom: string; tp: number; ua: string };
+  return JSON.parse((await f.locator("#info").textContent())!) as { w: number; h: number; top: string; bottom: string; tp: number; ua: string; g: string | null };
 };
 
 test("iframe CSS viewport equals device viewport and does not change with zoom", async ({ page }) => {
@@ -101,4 +101,53 @@ test("MacBook Pro 16: 1728×1117 viewport, macOS UA, no touch, rotation disabled
   expect(i.tp).toBe(0);
   expect(i.ua).toMatch(/Macintosh/);
   await page.screenshot({ path: "test-results/mac.png" });
+});
+
+test("simulated geolocation reaches navigator.geolocation and can be switched off", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await info(page)).w).toBe(390);
+  await page.getByTestId("geo-button").click();
+  await page.getByTestId("geo-preset-donostia").click();
+  await expect.poll(async () => (await info(page)).g).toBe("43.3183,-1.9812");
+  await page.getByTestId("geo-lat").fill("40.5");
+  await page.getByTestId("geo-lon").fill("-3.5");
+  await page.getByTestId("geo-apply").click();
+  await expect.poll(async () => (await info(page)).g).toBe("40.5,-3.5");
+  await page.getByTestId("geo-enabled").uncheck();
+  await expect.poll(async () => (await info(page)).g).not.toBe("40.5,-3.5");
+});
+
+test("MacBook window mode: preset size reaches the page, edge drag resizes, survives reload", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("device-select-0").click();
+  await page.getByTestId("device-option-macbook-pro-16").click();
+  await expect.poll(async () => (await info(page)).w).toBe(1728);
+  await page.getByTestId("window-button-0").click();
+  await page.getByTestId("window-preset-1280x800").click();
+  await expect(page.getByTestId("mac-window")).toBeVisible();
+  await expect.poll(async () => (await info(page)).w).toBe(1280);
+  expect((await info(page)).h).toBe(800);
+  await expect(page.getByTestId("caption-dims-0")).toContainText("Window 1280×800");
+
+  // drag the east edge ~100 screen px to the right (scale < 1, so the page grows by more than 100pt)
+  const h = await page.getByTestId("window-handle-e").boundingBox();
+  await page.mouse.move(h!.x + h!.width / 2, h!.y + h!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h!.x + 60, h!.y + h!.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await info(page)).w).toBeGreaterThan(1280);
+  const w2 = (await info(page)).w;
+
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+  await page.getByTestId("url-input").fill(fixture.url);
+  await page.getByTestId("url-input").press("Enter");
+  await expect.poll(async () => (await info(page)).w).toBe(w2);
+  await page.screenshot({ path: "test-results/mac-window.png" });
+
+  await page.getByTestId("window-button-0").click();
+  await page.getByTestId("window-fullscreen").click();
+  await expect.poll(async () => (await info(page)).w).toBe(1728);
+  await expect(page.getByTestId("mac-window")).toHaveCount(0);
 });
