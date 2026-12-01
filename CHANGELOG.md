@@ -2,7 +2,9 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — 1.0 preparation
+## [Unreleased]
+
+## [1.0.0] — 2026-12-01
 
 ### Added
 - Static landing page in `site/` (no scripts, no external requests; not deployed). Simulation-limits note under every device.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DeviceDeck",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "dev.devicedeck.app",
   "build": {
     "beforeDevCommand": "npm run build:agent && npm run dev:web",
