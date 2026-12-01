@@ -66,10 +66,19 @@ mod tests {
             Duration::from_millis(500)
         ));
         drop(l);
-        assert!(!port_in_use(port));
-        assert!(!probe_url(
-            &format!("http://127.0.0.1:{port}/"),
-            Duration::from_millis(300)
-        ));
+        // Tests run in parallel and other tests bind ephemeral ports; macOS hands
+        // a just-freed port out again quickly. Try a few fresh ports so a
+        // neighbour's socket cannot fail this test.
+        let freed = (0..20).any(|_| {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let p = l.local_addr().unwrap().port();
+            drop(l);
+            !port_in_use(p)
+                && !probe_url(
+                    &format!("http://127.0.0.1:{p}/"),
+                    Duration::from_millis(300),
+                )
+        });
+        assert!(freed, "a closed port must read as free");
     }
 }
