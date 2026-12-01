@@ -26,7 +26,7 @@ E2E runs the UI against a simulated backend (`src/lib/mockBackend.ts`) and the r
 - [ ] Screenshot: asks for folder once, PNG opens, viewport only, name has device + timestamp
 - [ ] Stop the dev server while previewing → connection error screen; restart recovers
 - [ ] Windows: PowerShell default, cmd selectable, Stop kills the tree
-- [ ] No network traffic from the app itself (e.g. Little Snitch / Resource Monitor)
+- [ ] No unexpected network traffic (Little Snitch / Resource Monitor): only the previewed host, GitHub sync and your own commands (see docs/PRIVACY.md)
 
 ## Perfiles e i18n
 

@@ -25,10 +25,12 @@ import { postToAll } from "../lib/previewBus";
 import { shortUrl } from "../lib/url";
 import { useT } from "../i18n/index";
 import { useApp } from "../state/app";
+import { useChecks } from "../state/checks";
 import { DeviceFrame } from "./DeviceFrame";
 import {
   IconBack,
   IconCamera,
+  IconChecks,
   IconChevron,
   IconForward,
   IconGear,
@@ -359,6 +361,7 @@ function SlotView({ index }: { index: number }) {
           {profile.family === "mac" && slot.window ? `${t("caption.window", { w: slot.window.w, h: slot.window.h })} · ${t("caption.screen")} ` : ""}
           {describeDisplay(profile, slot.orientation)} · {t(profile.fixedOrientation || slot.orientation === "landscape" ? "orient.landscape" : "orient.portrait")} · {Math.round(scale * 100)}%
         </div>
+        <div className="sim-note" title={t("simNote.tip")} data-testid={`sim-note-${index}`}>{t("simNote.text")}</div>
         {showSafe && (
           <div className="legend">
             <i className="lg lg-frame" /> {t("legend.frame")} <i className="lg lg-viewport" /> {t("legend.viewport")} <i className="lg lg-safe" /> {t("legend.safe")}
@@ -621,6 +624,9 @@ function Toolbar({ scale0 }: { scale0: number }) {
       <button className="btn btn-icon" aria-label={t("toolbar.shot")} title={shotDir ? t("toolbar.shotTo", { dir: shotDir }) : t("toolbar.shotFirst")} onClick={() => void takeScreenshots()} data-testid="screenshot">
         <IconCamera />
       </button>
+      <button className="btn btn-icon" aria-label={t("checks.title")} title={t("checks.title")} onClick={() => useChecks.getState().setOpen(true)} data-testid="open-checks">
+        <IconChecks />
+      </button>
       <button className="btn btn-icon" aria-label={t("settings.title")} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
         <IconGear />
       </button>
@@ -640,7 +646,7 @@ export function Workspace() {
   const scale0 = useSlotScales((st) => st.scales[0]);
 
   useEffect(() => {
-    document.title = previewUrl ? `PDI Device Lab — ${shortUrl(previewUrl)}` : "PDI Device Lab";
+    document.title = previewUrl ? `DeviceDeck — ${shortUrl(previewUrl)}` : "DeviceDeck";
   }, [previewUrl]);
 
   return (

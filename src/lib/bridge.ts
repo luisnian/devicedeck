@@ -8,6 +8,8 @@ import type { ShellChoice } from "../state/settings";
 
 export type SessionKind = "shell" | "server";
 
+export type VisualKind = "baseline" | "current" | "diff";
+
 export interface SessionInfo {
   id: string;
   kind: SessionKind;
@@ -105,6 +107,8 @@ export interface Backend {
   settingsLoad(): Promise<{ value: unknown; recovered: boolean }>;
   settingsSave(value: unknown): Promise<void>;
   saveScreenshot(dir: string, fileName: string, dataBase64: string): Promise<string>;
+  visualWrite(dir: string, project: string, kind: VisualKind, name: string, dataBase64: string): Promise<string>;
+  visualRead(dir: string, project: string, kind: VisualKind, name: string): Promise<string | null>;
   previewOpen(url: string, config: PreviewConfig, allowExternal: boolean): Promise<PreviewInfo>;
   previewUpdate(id: string, config: PreviewConfig): Promise<void>;
   previewClose(id: string): Promise<void>;
@@ -149,15 +153,17 @@ async function createNativeBackend(): Promise<Backend> {
     settingsLoad: () => invoke("settings_load"),
     settingsSave: (value) => invoke("settings_save", { value }),
     saveScreenshot: (dir, fileName, dataBase64) => invoke("save_screenshot", { dir, fileName, dataBase64 }),
+    visualWrite: (dir, project, kind, name, dataBase64) => invoke("visual_write", { dir, project, kind, name, dataBase64 }),
+    visualRead: (dir, project, kind, name) => invoke("visual_read", { dir, project, kind, name }),
     previewOpen: (url, config, allowExternal) => invoke("preview_open", { url, config, allowExternal }),
     previewUpdate: (id, config) => invoke("preview_update", { id, config }),
     previewClose: (id) => invoke("preview_close", { id }),
     async onPtyEvent(handler) {
-      return listen<PtyEvent>("pdi://pty", (e) => handler(e.payload));
+      return listen<PtyEvent>("devicedeck://pty", (e) => handler(e.payload));
     },
     githubSync: (dir, owner) => invoke("github_sync", { dir, owner }),
     async onGithubEvent(handler) {
-      return listen<GithubEvent>("pdi://github", (e) => handler(e.payload));
+      return listen<GithubEvent>("devicedeck://github", (e) => handler(e.payload));
     },
     async pickDirectory(title, defaultPath) {
       const r = await dialog.open({ directory: true, multiple: false, title, defaultPath });

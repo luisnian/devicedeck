@@ -8,6 +8,15 @@ export const FIXTURE_HTML = `<!doctype html><html><head><meta name="viewport" co
 export async function startFixture(): Promise<{ url: string; close: () => Promise<void> }> {
   const server = http.createServer((req, res) => {
     res.setHeader("content-type", "text/html");
+    if (req.url?.startsWith("/wide")) {
+      res.end(`<!doctype html><html><head><title>Wide</title></head><body style="margin:0"><div id="w" style="width:900px;height:40px;background:#c33"></div><button id="tiny" style="width:20px;height:20px">x</button></body></html>`);
+      return;
+    }
+    if (req.url?.startsWith("/color")) {
+      const c = new URL(req.url, "http://x").searchParams.get("c") ?? "blue";
+      res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Color</title></head><body style="margin:0;background:#fff"><div style="height:300px;margin:20px;background:${c}"></div></body></html>`);
+      return;
+    }
     res.end(req.url?.startsWith("/two") ? FIXTURE_HTML.replace("Fixture app", "Page two") : FIXTURE_HTML);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

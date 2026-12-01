@@ -204,10 +204,10 @@ describe("safe areas", () => {
 
   it("emits CSS variables in px", () => {
     expect(safeAreaCssVars({ top: 47, right: 0, bottom: 34, left: 0 })).toEqual({
-      "--pdi-sai-top": "47px",
-      "--pdi-sai-right": "0px",
-      "--pdi-sai-bottom": "34px",
-      "--pdi-sai-left": "0px",
+      "--dd-sai-top": "47px",
+      "--dd-sai-right": "0px",
+      "--dd-sai-bottom": "34px",
+      "--dd-sai-left": "0px",
     });
   });
 

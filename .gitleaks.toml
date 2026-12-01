@@ -1,0 +1,9 @@
+title = "DeviceDeck gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Sec-WebSocket-Key in a proxy unit test is the RFC 6455 example nonce, not a secret."
+paths = ['''src-tauri/src/proxy\.rs''']
+regexes = ['''Sec-WebSocket-Key: [A-Za-z0-9+/=]+''']

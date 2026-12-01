@@ -13,18 +13,18 @@ React UI (src/)  ──typed invoke──▶  Rust (src-tauri/src)
 
 ## Terminal and processes
 - One PTY per session (`shell` or `server`); lifecycles are separate, so closing a shell never kills the server.
-- Output is streamed as events on `pdi://pty` (base64) with a 256 KB scrollback ring for UI reloads.
+- Output is streamed as events on `devicedeck://pty` (base64) with a 256 KB scrollback ring for UI reloads.
 - **Stop escalation**: Ctrl+C → (shells also Ctrl+D) → SIGHUP+SIGTERM to the session’s process group and the PTY foreground group → SIGKILL. Windows: `taskkill /PID /T /F`. Our own process group is never signalled; unrelated processes are untouched.
 - All sessions are killed on app exit and on SIGINT/SIGTERM.
 
 ## Preview
 Native child webviews cannot be framed, scaled with an unchanged CSS viewport, or given safe-area/UA/touch control. Instead each device slot is a sandboxed `<iframe>` loading a **local proxy** that forwards to the dev server and:
-- injects `/__pdi__/agent.js` and a config block into HTML;
+- injects `/__devicedeck__/agent.js` and a config block into HTML;
 - rewrites `env(safe-area-inset-*)` to CSS variables the agent sets from the active device/orientation;
 - sets per-device User-Agent and strips frame-blocking headers/CSP `frame-ancestors`;
 - tunnels WebSockets (HMR) and makes redirects relative.
 
-The agent (`agent/agent.ts`) overrides `navigator` identity, emulates touch from mouse, reports navigation, handles reload/back/forward and renders screenshots (`html-to-image`). Messages are tagged `__pdi:1` and validated by `event.source` and `event.origin`.
+The agent (`agent/agent.ts`) overrides `navigator` identity, emulates touch from mouse, reports navigation, handles reload/back/forward and renders screenshots (`html-to-image`). Messages are tagged `__devicedeck:1` and validated by `event.source` and `event.origin`.
 HTTP and HTTPS upstreams are supported: the proxy opens TLS itself (rustls). Loopback/private targets accept self-signed certificates; public targets are verified against webpki roots. For HTTPS targets it also strips `Secure`/`Domain` from `Set-Cookie`, drops HSTS, and rewrites absolute links to the real origin to the proxy origin.
 The agent also simulates `navigator.geolocation` (and the geolocation permission query) from the config the host sends.
 **Direct mode** loads the URL as-is (also HTTPS) without these features.
@@ -45,4 +45,4 @@ Zustand store (`state/app.ts`); settings schema v1 (`state/settings.ts`) normali
 
 ## GitHub sync (`src-tauri/src/github.rs`)
 
-Sin shell: `gh repo list --json name,url` y `git clone` / `git -C <repo> pull --ff-only` con argumentos fijos y `credential.helper=!gh auth git-credential` (los repos privados usan la sesión de `gh`). Los nombres de repo deben ser `[A-Za-z0-9._-]` y no empezar por `.`. El comando `github_sync` devuelve la carpeta al instante y emite eventos `pdi://github` (`listed`, `repo`, `done`, `error`); solo una sincronización a la vez.
+Sin shell: `gh repo list --json name,url` y `git clone` / `git -C <repo> pull --ff-only` con argumentos fijos y `credential.helper=!gh auth git-credential` (los repos privados usan la sesión de `gh`). Los nombres de repo deben ser `[A-Za-z0-9._-]` y no empezar por `.`. El comando `github_sync` devuelve la carpeta al instante y emite eventos `devicedeck://github` (`listed`, `repo`, `done`, `error`); solo una sincronización a la vez.

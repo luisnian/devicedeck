@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeviceDeck — Build locally. Preview everywhere.</title>
+<meta name="description" content="A desktop workspace with a terminal, local server manager and device previews. macOS and Windows. Open source, no telemetry.">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d1d1f;--muted:#6e6e73;--card:#f5f5f7;--accent:#0a64d6}
+@media(prefers-color-scheme:dark){:root{--bg:#111214;--fg:#f2f2f4;--muted:#a1a1a8;--card:#1c1d21;--accent:#4da3ff}}
+*{box-sizing:border-box}body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:980px;margin:0 auto;padding:48px 20px}
+header{text-align:center}header img.logo{width:84px;height:84px}
+h1{font-size:clamp(32px,6vw,56px);margin:12px 0 4px;letter-spacing:-.02em}
+.tag{font-size:clamp(18px,3vw,24px);color:var(--muted);margin:0 0 20px}
+.btns a{display:inline-block;margin:4px;padding:10px 20px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+.btns a.alt{background:var(--card);color:var(--fg)}
+.shot{width:100%;height:auto;border-radius:12px;margin:36px 0;border:1px solid rgba(128,128,128,.25)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:20px}.card h3{margin:0 0 6px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:15px}
+h2{font-size:28px;margin:48px 0 12px}
+.note{background:var(--card);border-left:4px solid var(--accent);padding:14px 18px;border-radius:8px;color:var(--muted);font-size:15px}
+footer{margin-top:56px;color:var(--muted);font-size:14px;text-align:center}a{color:var(--accent)}
+</style>
+</head>
+<body><main>
+<header>
+<img class="logo" src="logo.svg" alt="DeviceDeck logo">
+<h1>DeviceDeck</h1>
+<p class="tag">Build locally. Preview everywhere.</p>
+<p class="btns"><a href="https://github.com/luisnian/devicedeck">View on GitHub</a><a class="alt" href="https://github.com/luisnian/devicedeck#install">Install</a></p>
+</header>
+<img class="shot" src="images/preview-iphone-terminal.png" alt="DeviceDeck on macOS: terminal on the left, a site in an iPhone frame on the right">
+
+<h2>One window for the whole loop</h2>
+<div class="grid">
+<div class="card"><h3>Terminal + preview</h3><p>A real terminal beside your preview. Start, stop and restart dev servers; DeviceDeck finds the URL from the output.</p></div>
+<div class="card"><h3>Device previews</h3><p>iPhone, iPad and MacBook frames with portrait/landscape, zoom, safe areas, touch and user agent. Compare up to three at once.</p></div>
+<div class="card"><h3>Checks</h3><p>A responsive audit per device and visual regression with baselines and diff images. Heuristics are labelled as such.</p></div>
+<div class="card"><h3>Per-project profiles</h3><p>Command, devices, zoom and orientation remembered per project. English and Spanish interface.</p></div>
+<div class="card"><h3>Local and private</h3><p>No account, no telemetry, no cloud, no ads. Settings stay on your computer.</p></div>
+<div class="card"><h3>Open source</h3><p>MIT licensed. Built with Tauri 2 and Rust.</p></div>
+</div>
+
+<h2>Honest about its limits</h2>
+<p class="note">DeviceDeck is an independent tool, not an Apple product. Previews use your system web engine (WKWebView on macOS, WebView2 on Windows), so they approximate devices but are not Safari or iOS. The integrated terminal is a real shell, not a sandbox: run only code you trust.</p>
+
+<h2>Platforms</h2>
+<p>macOS 11+ on Apple Silicon and Windows 10/11. Status: pre-release; no signed installers yet.</p>
+
+<footer>DeviceDeck is MIT licensed · <a href="https://github.com/luisnian/devicedeck/blob/main/docs/PRIVACY.md">Privacy</a> · <a href="https://github.com/luisnian/devicedeck/blob/main/docs/SECURITY.md">Security</a></footer>
+</main></body></html>

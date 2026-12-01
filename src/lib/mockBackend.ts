@@ -156,16 +156,28 @@ export function createMockBackend(): Backend {
       return "/home/mock";
     },
     async settingsLoad() {
-      const raw = localStorage.getItem("pdi-mock-settings");
-      return { value: raw ? JSON.parse(raw) : null, recovered: false };
+      const raw = localStorage.getItem("dd-mock-settings");
+      // e2e tests start with the first-run notice accepted unless ?firstRun=1
+      let value = raw ? JSON.parse(raw) : null;
+      if (!q.get("firstRun")) value = { ...(value ?? {}), terminalNoticeAccepted: value?.terminalNoticeAccepted ?? true };
+      return { value, recovered: false };
     },
     async settingsSave(value) {
-      localStorage.setItem("pdi-mock-settings", JSON.stringify(value));
+      localStorage.setItem("dd-mock-settings", JSON.stringify(value));
     },
     async saveScreenshot(dir, fileName, dataBase64) {
       const store = ((window as unknown as { __PDI_SHOTS__?: unknown[] }).__PDI_SHOTS__ ??= []);
       store.push({ dir, fileName, bytes: dataBase64.length });
       return `${dir}/${fileName}`;
+    },
+    async visualWrite(dir, project, kind, name, dataBase64) {
+      const w = window as unknown as { __DD_VISUAL__?: Record<string, string> };
+      (w.__DD_VISUAL__ ??= {})[`${dir}|${project}|${kind}|${name}`] = dataBase64.replace(/^data:image\/png;base64,/, "");
+      return `${dir}/${project}/visual/${kind}/${name}.png`;
+    },
+    async visualRead(dir, project, kind, name) {
+      const w = window as unknown as { __DD_VISUAL__?: Record<string, string> };
+      return w.__DD_VISUAL__?.[`${dir}|${project}|${kind}|${name}`] ?? null;
     },
     async previewOpen(url, _config: PreviewConfig) {
       const u = new URL(url);
@@ -183,7 +195,7 @@ export function createMockBackend(): Backend {
         window.setTimeout(() => ghListeners.forEach((l) => l({ type: "error", message: "The GitHub CLI (gh) is not installed." })), 50);
         return dir ?? "/home/mock/Downloads/github";
       }
-      const names = ["raw-studio", "pano-studio", "pdi-device-lab-app", "modobulb", "old-notes"];
+      const names = ["raw-studio", "pano-studio", "devicedeck-app", "modobulb", "old-notes"];
       window.setTimeout(() => {
         ghListeners.forEach((l) => l({ type: "listed", total: names.length }));
         names.forEach((name, i) =>

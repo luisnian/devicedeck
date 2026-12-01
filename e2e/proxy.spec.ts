@@ -160,3 +160,52 @@ test("MacBook window mode: preset size reaches the page, edge drag resizes, surv
   await expect.poll(async () => (await info(page)).w).toBe(1728);
   await expect(page.getByTestId("mac-window")).toHaveCount(0);
 });
+
+test("responsive audit reports confirmed overflow, possible and advice levels", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("url-input").fill(`${fixture.url}wide`);
+  await page.getByTestId("url-input").press("Enter");
+  await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("#w")).toBeVisible({ timeout: 10000 });
+  await page.getByTestId("open-checks").click();
+  await page.getByTestId("run-audit").click();
+  const slot = page.getByTestId("audit-slot-0");
+  await expect(slot.getByTestId("finding-overflow")).toBeVisible({ timeout: 15000 });
+  await expect(slot.getByTestId("finding-overflow")).toContainText("scrolls sideways");
+  await expect(slot.locator(".ck-advice", { hasText: "20×20" })).toBeVisible();
+  await expect(slot.getByTestId("finding-no-viewport-meta")).toBeVisible();
+});
+
+test("responsive audit finds nothing confirmed on a well-behaved page", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("url-input").fill(`${fixture.url}color?c=blue`);
+  await page.getByTestId("url-input").press("Enter");
+  await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("div")).toBeVisible({ timeout: 10000 });
+  await page.getByTestId("open-checks").click();
+  await page.getByTestId("run-audit").click();
+  await expect(page.getByTestId("audit-slot-0")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("audit-slot-0").getByTestId("finding-overflow")).toHaveCount(0);
+});
+
+test("visual regression: baseline, unchanged, then a real change with diff image", async ({ page }) => {
+  await open(page);
+  const go = async (u: string) => {
+    await page.getByTestId("url-input").fill(u);
+    await page.getByTestId("url-input").press("Enter");
+    await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("div")).toBeVisible({ timeout: 10000 });
+  };
+  await go(`${fixture.url}color?c=blue`);
+  await page.getByTestId("open-checks").click();
+  await page.getByTestId("checks-tab-visual").click();
+  await page.getByTestId("set-baseline").click();
+  await expect(page.getByTestId("baseline-status")).toContainText("Baseline saved", { timeout: 30000 });
+  await page.getByTestId("compare-baseline").click();
+  await expect(page.getByTestId("visual-same").first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("visual-changed")).toHaveCount(0);
+  await page.getByTestId("checks-close").click();
+  await go(`${fixture.url}color?c=red`);
+  await page.getByTestId("open-checks").click();
+  await page.getByTestId("checks-tab-visual").click();
+  await page.getByTestId("compare-baseline").click();
+  await expect(page.getByTestId("visual-changed").first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("diff-image").first()).toBeVisible();
+});

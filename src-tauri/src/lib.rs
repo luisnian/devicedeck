@@ -1,4 +1,4 @@
-//! PDI Device Lab backend.
+//! DeviceDeck backend.
 //!
 //! The frontend never executes operating-system commands itself: every
 //! capability is a typed Tauri command defined in [`commands`].
@@ -30,7 +30,7 @@ struct TauriSink(AppHandle);
 
 impl EventSink for TauriSink {
     fn emit(&self, event: PtyEvent) {
-        let _ = self.0.emit("pdi://pty", event);
+        let _ = self.0.emit("devicedeck://pty", event);
     }
 }
 
@@ -46,7 +46,7 @@ pub fn run() {
                 sessions: Arc::new(SessionManager::new(sink)),
                 previews: Mutex::new(HashMap::new()),
                 preview_counter: AtomicU64::new(1),
-                store: store::Store::new(dir),
+                store: store::Store::with_migration(dir),
             });
 
             // Make Ctrl+C in the terminal that launched us (and SIGTERM) shut
@@ -75,13 +75,15 @@ pub fn run() {
             commands::settings_load,
             commands::settings_save,
             commands::save_screenshot,
+            commands::visual_write,
+            commands::visual_read,
             commands::preview_open,
             commands::preview_update,
             commands::preview_close,
             commands::github_sync,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building PDI Device Lab");
+        .expect("error while building DeviceDeck");
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
@@ -98,7 +100,10 @@ pub fn run() {
 #[cfg(unix)]
 async fn wait_for_termination_signal() {
     use tokio::signal::unix::{signal, SignalKind};
-    let (Ok(mut int), Ok(mut term)) = (signal(SignalKind::interrupt()), signal(SignalKind::terminate())) else {
+    let (Ok(mut int), Ok(mut term)) = (
+        signal(SignalKind::interrupt()),
+        signal(SignalKind::terminate()),
+    ) else {
         std::future::pending::<()>().await;
         return;
     };

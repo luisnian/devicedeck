@@ -43,7 +43,10 @@ pub struct ShellOption {
 }
 
 /// Pick the POSIX shell to use as the default (pure for testing).
-pub fn pick_posix_default(env_shell: Option<&str>, exists: &dyn Fn(&str) -> bool) -> Option<String> {
+pub fn pick_posix_default(
+    env_shell: Option<&str>,
+    exists: &dyn Fn(&str) -> bool,
+) -> Option<String> {
     if let Some(s) = env_shell {
         if !s.is_empty() && exists(s) {
             return Some(s.to_string());
@@ -89,15 +92,20 @@ pub fn resolve_shell(choice: ShellChoice) -> Result<ResolvedShell, String> {
                 find_in_path("powershell.exe").unwrap_or_else(|| "powershell.exe".into())
             } else {
                 let env_shell = std::env::var("SHELL").ok();
-                pick_posix_default(env_shell.as_deref(), &file_exists)
-                    .ok_or_else(|| "no usable shell found (looked at $SHELL, zsh, bash, sh)".to_string())?
+                pick_posix_default(env_shell.as_deref(), &file_exists).ok_or_else(|| {
+                    "no usable shell found (looked at $SHELL, zsh, bash, sh)".to_string()
+                })?
             }
         }
         ShellChoice::Zsh => find_posix("zsh")?,
         ShellChoice::Bash => find_posix("bash")?,
         ShellChoice::Sh => find_posix("sh")?,
-        ShellChoice::Powershell => find_in_path(if cfg!(windows) { "powershell.exe" } else { "powershell" })
-            .ok_or("PowerShell was not found on PATH")?,
+        ShellChoice::Powershell => find_in_path(if cfg!(windows) {
+            "powershell.exe"
+        } else {
+            "powershell"
+        })
+        .ok_or("PowerShell was not found on PATH")?,
         ShellChoice::Pwsh => find_in_path(if cfg!(windows) { "pwsh.exe" } else { "pwsh" })
             .ok_or("PowerShell 7 (pwsh) was not found on PATH")?,
         ShellChoice::Cmd => {
@@ -112,7 +120,11 @@ pub fn resolve_shell(choice: ShellChoice) -> Result<ResolvedShell, String> {
         .file_stem()
         .map(|s| s.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    Ok(ResolvedShell { family: family_of(&name), name, program })
+    Ok(ResolvedShell {
+        family: family_of(&name),
+        name,
+        program,
+    })
 }
 
 fn find_posix(name: &str) -> Result<String, String> {
@@ -132,12 +144,25 @@ pub fn list_shells() -> Vec<ShellOption> {
         available: resolve_shell(ShellChoice::Default).is_ok(),
     }];
     let candidates: &[(ShellChoice, &str)] = if cfg!(windows) {
-        &[(ShellChoice::Powershell, "Windows PowerShell"), (ShellChoice::Pwsh, "PowerShell 7"), (ShellChoice::Cmd, "Command Prompt")]
+        &[
+            (ShellChoice::Powershell, "Windows PowerShell"),
+            (ShellChoice::Pwsh, "PowerShell 7"),
+            (ShellChoice::Cmd, "Command Prompt"),
+        ]
     } else {
-        &[(ShellChoice::Zsh, "zsh"), (ShellChoice::Bash, "bash"), (ShellChoice::Sh, "sh"), (ShellChoice::Pwsh, "PowerShell 7")]
+        &[
+            (ShellChoice::Zsh, "zsh"),
+            (ShellChoice::Bash, "bash"),
+            (ShellChoice::Sh, "sh"),
+            (ShellChoice::Pwsh, "PowerShell 7"),
+        ]
     };
     for (id, label) in candidates {
-        v.push(ShellOption { id: *id, label: (*label).into(), available: resolve_shell(*id).is_ok() });
+        v.push(ShellOption {
+            id: *id,
+            label: (*label).into(),
+            available: resolve_shell(*id).is_ok(),
+        });
     }
     v
 }
@@ -163,7 +188,9 @@ pub fn validate_cwd(path: &str) -> Result<PathBuf, String> {
         return Err("working directory is empty".into());
     }
     let p = expand_home(path);
-    let canon = p.canonicalize().map_err(|e| format!("cannot use `{path}` as working directory: {e}"))?;
+    let canon = p
+        .canonicalize()
+        .map_err(|e| format!("cannot use `{path}` as working directory: {e}"))?;
     if !canon.is_dir() {
         return Err(format!("`{path}` is not a directory"));
     }
@@ -173,7 +200,11 @@ pub fn validate_cwd(path: &str) -> Result<PathBuf, String> {
 pub fn expand_home(path: &str) -> PathBuf {
     if path == "~" || path.starts_with("~/") || path.starts_with("~\\") {
         if let Some(home) = home_dir() {
-            return if path.len() <= 2 { home } else { home.join(&path[2..]) };
+            return if path.len() <= 2 {
+                home
+            } else {
+                home.join(&path[2..])
+            };
         }
     }
     PathBuf::from(path)
@@ -224,12 +255,21 @@ pub fn build_spec(a: BuildArgs) -> Result<SpawnSpec, String> {
     let mut env = vec![
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
-        ("TERM_PROGRAM".to_string(), "PDI-Device-Lab".to_string()),
+        ("TERM_PROGRAM".to_string(), "DeviceDeck".to_string()),
     ];
     if !cfg!(windows) && std::env::var_os("LANG").is_none() {
         env.push(("LANG".into(), "en_US.UTF-8".into()));
     }
-    Ok(SpawnSpec { kind: a.kind, label: a.label.to_string(), program: shell.program, args, cwd, env, cols: a.cols, rows: a.rows })
+    Ok(SpawnSpec {
+        kind: a.kind,
+        label: a.label.to_string(),
+        program: shell.program,
+        args,
+        cwd,
+        env,
+        cols: a.cols,
+        rows: a.rows,
+    })
 }
 
 pub fn shell_args(shell: &ResolvedShell, command: Option<&str>) -> Vec<String> {
@@ -259,39 +299,70 @@ mod tests {
     #[test]
     fn respects_shell_env_when_it_exists() {
         let exists = |p: &str| p == "/usr/local/bin/fish" || p == "/bin/zsh";
-        assert_eq!(pick_posix_default(Some("/usr/local/bin/fish"), &exists).as_deref(), Some("/usr/local/bin/fish"));
+        assert_eq!(
+            pick_posix_default(Some("/usr/local/bin/fish"), &exists).as_deref(),
+            Some("/usr/local/bin/fish")
+        );
     }
 
     #[test]
     fn falls_back_when_shell_env_is_missing_or_bogus() {
         let exists = |p: &str| p == "/bin/bash";
-        assert_eq!(pick_posix_default(Some("/nope"), &exists).as_deref(), Some("/bin/bash"));
-        assert_eq!(pick_posix_default(None, &exists).as_deref(), Some("/bin/bash"));
-        assert_eq!(pick_posix_default(Some(""), &|p| p == "/bin/zsh").as_deref(), Some("/bin/zsh"));
+        assert_eq!(
+            pick_posix_default(Some("/nope"), &exists).as_deref(),
+            Some("/bin/bash")
+        );
+        assert_eq!(
+            pick_posix_default(None, &exists).as_deref(),
+            Some("/bin/bash")
+        );
+        assert_eq!(
+            pick_posix_default(Some(""), &|p| p == "/bin/zsh").as_deref(),
+            Some("/bin/zsh")
+        );
         assert_eq!(pick_posix_default(None, &|_| false), None);
     }
 
     fn rs(name: &str, family: Family) -> ResolvedShell {
-        ResolvedShell { program: name.into(), family, name: name.into() }
+        ResolvedShell {
+            program: name.into(),
+            family,
+            name: name.into(),
+        }
     }
 
     #[test]
     fn posix_args_use_login_interactive_for_commands() {
         assert_eq!(shell_args(&rs("zsh", Family::Posix), None), vec!["-l"]);
-        assert_eq!(shell_args(&rs("zsh", Family::Posix), Some("npm run dev")), vec!["-l", "-i", "-c", "npm run dev"]);
-        assert_eq!(shell_args(&rs("bash", Family::Posix), Some("ls")), vec!["-l", "-i", "-c", "ls"]);
-        assert_eq!(shell_args(&rs("sh", Family::Posix), Some("ls")), vec!["-c", "ls"]);
+        assert_eq!(
+            shell_args(&rs("zsh", Family::Posix), Some("npm run dev")),
+            vec!["-l", "-i", "-c", "npm run dev"]
+        );
+        assert_eq!(
+            shell_args(&rs("bash", Family::Posix), Some("ls")),
+            vec!["-l", "-i", "-c", "ls"]
+        );
+        assert_eq!(
+            shell_args(&rs("sh", Family::Posix), Some("ls")),
+            vec!["-c", "ls"]
+        );
         assert!(shell_args(&rs("sh", Family::Posix), None).is_empty());
     }
 
     #[test]
     fn windows_shell_args() {
-        assert_eq!(shell_args(&rs("powershell", Family::PowerShell), None), vec!["-NoLogo"]);
+        assert_eq!(
+            shell_args(&rs("powershell", Family::PowerShell), None),
+            vec!["-NoLogo"]
+        );
         assert_eq!(
             shell_args(&rs("powershell", Family::PowerShell), Some("npm run dev")),
             vec!["-NoLogo", "-Command", "npm run dev"]
         );
-        assert_eq!(shell_args(&rs("cmd", Family::Cmd), Some("npm run dev")), vec!["/C", "npm run dev"]);
+        assert_eq!(
+            shell_args(&rs("cmd", Family::Cmd), Some("npm run dev")),
+            vec!["/C", "npm run dev"]
+        );
         assert!(shell_args(&rs("cmd", Family::Cmd), None).is_empty());
     }
 
@@ -337,6 +408,9 @@ mod tests {
         })
         .unwrap();
         assert_eq!(spec.args, vec!["-c", "echo hi"]);
-        assert!(spec.env.iter().any(|(k, v)| k == "TERM" && v == "xterm-256color"));
+        assert!(spec
+            .env
+            .iter()
+            .any(|(k, v)| k == "TERM" && v == "xterm-256color"));
     }
 }

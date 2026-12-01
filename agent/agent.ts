@@ -1,17 +1,18 @@
 /**
- * PDI Device Lab preview agent.
+ * DeviceDeck preview agent.
  *
  * Injected by the local preview proxy into every HTML page shown in a device
  * frame. It runs *inside* the previewed page and cooperates with the host UI
  * through `postMessage`:
  *
  *  - applies device identity (User-Agent, platform, maxTouchPoints),
- *  - drives the `--pdi-sai-*` variables that the proxy substituted for
+ *  - drives the `--dd-sai-*` variables that the proxy substituted for
  *    `env(safe-area-inset-*)`, honouring `viewport-fit=cover`,
  *  - emulates touch from mouse input,
  *  - reports navigation state and handles back / forward / reload,
  *  - captures the visible viewport as a PNG.
  */
+import { runAudit } from "./audit";
 import { toPng } from "html-to-image";
 
 interface Insets {
@@ -32,12 +33,12 @@ interface AgentConfig {
 
 declare global {
   interface Window {
-    __PDI_CONFIG__?: Partial<AgentConfig>;
+    __DEVICEDECK_CONFIG__?: Partial<AgentConfig>;
     __PDI_AGENT__?: boolean;
   }
 }
 
-const MARK = "__pdi";
+const MARK = "__devicedeck";
 
 (function main() {
   if (window.__PDI_AGENT__) return;
@@ -48,12 +49,20 @@ const MARK = "__pdi";
     touch: false,
     maxTouchPoints: 0,
     devicePixelRatio: 1,
-    ...(window.__PDI_CONFIG__ ?? {}),
+    ...(window.__DEVICEDECK_CONFIG__ ?? {}),
   };
+
+  // The host app is the only legitimate receiver. Pin messages to its origin
+  // when the browser tells us what it is (Chromium, WebKit); fall back to "*"
+  // elsewhere (Firefox has no ancestorOrigins).
+  const hostOrigin = (() => {
+    const o = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins?.[0];
+    return o && o !== "null" ? o : null;
+  })();
 
   const post = (msg: Record<string, unknown>) => {
     try {
-      window.parent.postMessage({ [MARK]: 1, ...msg }, "*");
+      window.parent.postMessage({ [MARK]: 1, ...msg }, hostOrigin ?? "*");
     } catch {
       /* parent gone */
     }
@@ -88,10 +97,10 @@ const MARK = "__pdi";
     const cover = usesViewportFitCover();
     const i = cover ? config.insets : { top: 0, right: 0, bottom: 0, left: 0 };
     const s = document.documentElement.style;
-    s.setProperty("--pdi-sai-top", `${i.top}px`);
-    s.setProperty("--pdi-sai-right", `${i.right}px`);
-    s.setProperty("--pdi-sai-bottom", `${i.bottom}px`);
-    s.setProperty("--pdi-sai-left", `${i.left}px`);
+    s.setProperty("--dd-sai-top", `${i.top}px`);
+    s.setProperty("--dd-sai-right", `${i.right}px`);
+    s.setProperty("--dd-sai-bottom", `${i.bottom}px`);
+    s.setProperty("--dd-sai-left", `${i.left}px`);
     return cover;
   }
 
@@ -147,7 +156,7 @@ const MARK = "__pdi";
   }
 
   // ── touch emulation ────────────────────────────────────────────────
-  const SCROLLBAR_STYLE_ID = "__pdi_touch_style";
+  const SCROLLBAR_STYLE_ID = "__dd_touch_style";
   let touchOn = false;
   let down: { x: number; y: number; lastX: number; lastY: number; moved: boolean; target: Element; scroller: Element | null } | null = null;
   let suppressClick = false;
@@ -291,7 +300,23 @@ const MARK = "__pdi";
   window.addEventListener("pagehide", () => post({ type: "unload" }));
 
   // ── screenshot ─────────────────────────────────────────────────────
-  async function capture(id: string, pixelRatio: number) {
+  /** Freeze animations/transitions/caret and wait for fonts so repeated captures match. */
+  async function stabilize(): Promise<() => void> {
+    const style = document.createElement("style");
+    style.setAttribute("data-devicedeck-stable", "");
+    style.textContent = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}";
+    document.head.appendChild(style);
+    try {
+      await document.fonts?.ready;
+    } catch {
+      /* fonts API unavailable */
+    }
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    return () => style.remove();
+  }
+
+  async function capture(id: string, pixelRatio: number, stable = false) {
+    const release = stable ? await stabilize() : null;
     try {
       const width = window.innerWidth;
       const height = window.innerHeight;
@@ -318,12 +343,15 @@ const MARK = "__pdi";
       post({ type: "capture-result", id, ok: true, dataUrl, width, height, pixelRatio });
     } catch (err) {
       post({ type: "capture-result", id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    } finally {
+      release?.();
     }
   }
 
   // ── commands from the host ─────────────────────────────────────────
   window.addEventListener("message", (e: MessageEvent) => {
     if (e.source !== window.parent) return;
+    if (hostOrigin && e.origin !== hostOrigin) return;
     const m = e.data as { [MARK]?: number; type?: string; [k: string]: unknown } | null;
     if (!m || m[MARK] !== 1) return;
     switch (m.type) {
@@ -349,7 +377,14 @@ const MARK = "__pdi";
         if (typeof m.url === "string") location.assign(m.url);
         break;
       case "capture":
-        void capture(String(m.id), Number(m.pixelRatio) || 1);
+        void capture(String(m.id), Number(m.pixelRatio) || 1, m.stable === true);
+        break;
+      case "audit":
+        try {
+          post({ type: "audit-result", id: String(m.id), ok: true, result: runAudit() });
+        } catch (err) {
+          post({ type: "audit-result", id: String(m.id), ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
         break;
       case "ping":
         report(true);
