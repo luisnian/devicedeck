@@ -14,7 +14,7 @@ export async function startFixture(): Promise<{ url: string; close: () => Promis
     }
     if (req.url?.startsWith("/color")) {
       const c = new URL(req.url, "http://x").searchParams.get("c") ?? "blue";
-      res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Color</title></head><body style="margin:0;background:#fff"><div style="height:300px;margin:20px;background:${c}"></div></body></html>`);
+      res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Color</title></head><body style="margin:0;background:#fff"><div id="box" style="height:300px;margin:20px;background:${c}"></div></body></html>`);
       return;
     }
     res.end(req.url?.startsWith("/two") ? FIXTURE_HTML.replace("Fixture app", "Page two") : FIXTURE_HTML);

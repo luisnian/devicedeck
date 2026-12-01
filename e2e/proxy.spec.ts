@@ -179,7 +179,7 @@ test("responsive audit finds nothing confirmed on a well-behaved page", async ({
   await open(page);
   await page.getByTestId("url-input").fill(`${fixture.url}color?c=blue`);
   await page.getByTestId("url-input").press("Enter");
-  await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("div")).toBeVisible({ timeout: 10000 });
+  await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("#box")).toBeVisible({ timeout: 10000 });
   await page.getByTestId("open-checks").click();
   await page.getByTestId("run-audit").click();
   await expect(page.getByTestId("audit-slot-0")).toBeVisible({ timeout: 15000 });
@@ -191,7 +191,7 @@ test("visual regression: baseline, unchanged, then a real change with diff image
   const go = async (u: string) => {
     await page.getByTestId("url-input").fill(u);
     await page.getByTestId("url-input").press("Enter");
-    await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("div")).toBeVisible({ timeout: 10000 });
+    await expect(page.frameLocator('[data-testid="preview-iframe-slot-0"]').locator("#box")).toBeVisible({ timeout: 10000 });
   };
   await go(`${fixture.url}color?c=blue`);
   await page.getByTestId("open-checks").click();
