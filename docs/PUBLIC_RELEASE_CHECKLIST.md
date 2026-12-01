@@ -5,11 +5,11 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 
 | # | Item | Status | Evidence / note |
 |---|---|---|---|
-| 1 | App compiles on macOS | PASS | CI run 46508409465 (macOS job success, same sources minus two test-only fixes). Latest run: no hosted runner available |
-| 2 | App compiles on Windows | PASS | CI run 46514266073 (tests + `tauri build` + artifact) |
+| 1 | App compiles on macOS | PASS | CI run 46588254871: Rust tests + `tauri build` + DMG artifact (3.5 MB) on `macos-latest` (Apple Silicon runner) |
+| 2 | App compiles on Windows | PASS | CI run 46588254871: tests + `tauri build` + installer artifact (5.2 MB). One earlier run failed with a transient `hash mismatch of downloaded file` while Tauri fetched bundler tools; it passed on retry |
 | 3 | Rust fmt / clippy `-D warnings` | PASS | CI quality job |
 | 4 | TypeScript check, unit tests | PASS | CI: tsc, vitest 76 |
-| 5 | Rust tests | PASS (Linux, Windows) | 67 tests; PTY tests run on Unix only |
+| 5 | Rust tests | PASS (Linux, Windows, macOS) | 67 tests; PTY tests run on Unix only |
 | 6 | Playwright e2e (simulated backend) | PASS | 44/44 in CI and locally; Chromium on Linux only |
 | 7 | `npm audit --omit=dev`, `cargo audit` | PASS | 0 vulnerabilities; cargo audit warnings on transitive Tauri deps listed in the audit |
 | 8 | `cargo deny`, secret scanner (gitleaks) | NOT TESTED | not set up |
