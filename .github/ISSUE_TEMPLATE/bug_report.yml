@@ -7,7 +7,7 @@ body:
       value: "Do not post secrets or private paths. For security problems use the private reporting channel (see SECURITY.md)."
   - type: input
     id: version
-    attributes: { label: DeviceDeck version, placeholder: "0.1.0" }
+    attributes: { label: DeviceDeck version, placeholder: "1.0.0" }
     validations: { required: true }
   - type: dropdown
     id: os

@@ -274,4 +274,4 @@ State of branch `release/device-deck-1.0`: all work that can be done and verifie
 
 ## 16. Release closed (2026-12-01)
 
-The release gate in §15 was met: rows 12, 22 and 23 were tested by the owner on real machines (REPORTED, not independently verified), and the owner authorized and performed the publication. v1.0.0 is public. Still open and tracked for later: signing/notarization, Intel macOS, per-project screenshot folders, SHA-pinned Actions, per-session proxy token, second-person doc review. Version numbers in `package.json` and `Cargo.toml` still read 0.1.0.
+The release gate in §15 was met: rows 12, 22 and 23 were tested by the owner on real machines (REPORTED, not independently verified), and the owner authorized and performed the publication. v1.0.0 is public. Still open and tracked for later: signing/notarization, Intel macOS, per-project screenshot folders, SHA-pinned Actions, per-session proxy token, second-person doc review. Version numbers in the source were aligned to 1.0.0 afterwards; the published v1.0.0 installers were built before that and still report 0.1.0 internally.
