@@ -23,6 +23,7 @@ DeviceDeck is an independent tool. It is **not** an Apple product and it does **
 - **Device previews.** iPhone 12, iPhone 18 Pro / Pro Max, iPad mini, iPad Pro 11″ / 13″, MacBook Pro 16″ and a custom profile. Frames, portrait/landscape, zoom, safe-area simulation, per-device User-Agent, touch emulation.
 - **Compare 1–3 devices** at once with a shared server, independent orientation/zoom and synchronized reload.
 - **MacBook window mode**: a resizable macOS-style window to check a desktop layout at real window sizes.
+- **Checks.** A responsive audit per device (confirmed / possible / advice findings, heuristic) and a visual-regression baseline-and-compare with diff images; limits in [docs/VISUAL_REGRESSION.md](docs/VISUAL_REGRESSION.md).
 - **Screenshots** of the viewport (`Project_Device_Date_Time.png`), one per device in comparison mode.
 - **Per-project profiles** (command, devices, zoom, orientation, switches), several servers in the background, GitHub sync, device-only mode, side-panel toggle, English/Spanish UI.
 

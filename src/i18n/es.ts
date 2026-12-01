@@ -32,6 +32,8 @@ export const es: Record<Key, string> = {
   "checks.diff": "Diferencia",
   "checks.visualLimits": "Límites: un desplazamiento de 2 px o más, otras fuentes, otro renderizado del sistema, fechas, anuncios, carruseles y vídeos aparecen como cambios. Solo se compara la primera pantalla de la página. Las referencias hechas en otro ordenador no son comparables.",
   "common.close": "Cerrar",
+  "simNote.text": "Aproximación del dispositivo, no Safari ni iOS",
+  "simNote.tip": "Lo dibuja el motor web de tu sistema (WKWebView en macOS, WebView2 en Windows). Se emulan tamaño, densidad de píxeles, táctil, user agent y áreas seguras; fuentes, scroll, gestos, multimedia y parte del CSS se comportan distinto en un dispositivo real. Ver docs/DEVICE_SIMULATION.md.",
   "common.cancel": "Cancelar",
   "common.apply": "Aplicar",
   "common.dismiss": "Cerrar",

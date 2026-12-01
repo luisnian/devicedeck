@@ -361,6 +361,7 @@ function SlotView({ index }: { index: number }) {
           {profile.family === "mac" && slot.window ? `${t("caption.window", { w: slot.window.w, h: slot.window.h })} · ${t("caption.screen")} ` : ""}
           {describeDisplay(profile, slot.orientation)} · {t(profile.fixedOrientation || slot.orientation === "landscape" ? "orient.landscape" : "orient.portrait")} · {Math.round(scale * 100)}%
         </div>
+        <div className="sim-note" title={t("simNote.tip")} data-testid={`sim-note-${index}`}>{t("simNote.text")}</div>
         {showSafe && (
           <div className="legend">
             <i className="lg lg-frame" /> {t("legend.frame")} <i className="lg lg-viewport" /> {t("legend.viewport")} <i className="lg lg-safe" /> {t("legend.safe")}

@@ -476,3 +476,10 @@ test("server status label is never truncated in a narrow sidebar", async ({ page
   const side = await page.getByTestId("server-start").boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(side!.x + 460);
 });
+
+test("every device shows the simulation-limits note", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("app")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByTestId("sim-note-0")).toContainText("not Safari");
+  await expect(page.getByTestId("sim-note-0")).toHaveAttribute("title", /WKWebView/);
+});

@@ -31,6 +31,8 @@ export const en = {
   "checks.diff": "Difference",
   "checks.visualLimits": "Limits: a shift of 2 px or more, other fonts, other OS rendering, dates, ads, carousels and videos show up as changes. Only the first screen of the page is compared. Baselines made on another computer are not comparable.",
   "common.close": "Close",
+  "simNote.text": "Approximation of the device, not Safari or iOS",
+  "simNote.tip": "Rendered by your system web engine (WKWebView on macOS, WebView2 on Windows). Size, pixel ratio, touch, user agent and safe areas are emulated; fonts, scrolling, gestures, media and some CSS behave differently on a real device. See docs/DEVICE_SIMULATION.md.",
   "common.cancel": "Cancel",
   "common.apply": "Apply",
   "common.dismiss": "Dismiss",
