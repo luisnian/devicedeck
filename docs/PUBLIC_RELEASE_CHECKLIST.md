@@ -1,7 +1,7 @@
 # Public release checklist (DeviceDeck 1.0)
 
 Status: **PASS** (verified, evidence given) · **FAIL** · **BLOCKED** (needs something outside this environment) · **NOT TESTED**.
-Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what the evidence column says.
+Updated 2026-12-01 after the v1.0.0 release. A PASS only means what the evidence column says.
 
 | # | Item | Status | Evidence / note |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 9 | Tauri capabilities least-privilege | PASS (reviewed) | no fs/shell/http plugin; `reveal-item-in-dir` unscoped (P2) |
 | 10 | Proxy SSRF policy and Host check | PASS (automated) | cargo tests (resolved-IP check, link-local, Host, connection cap); no per-session token, accepted residual risk in docs/SECURITY.md |
 | 11 | Terminal: Unix process-group stop, kill-all | PASS | cargo tests on Linux |
-| 12 | Terminal on Windows (stop, children, resize) | NOT TESTED | no automated test; manual test needed |
+| 12 | Terminal on Windows (stop, children, resize) | PASS (REPORTED) | Owner tested by hand on 2026-12-01 and reported it works; no automated test, no details recorded |
 | 13 | First-run security notice | PASS | e2e `first run` |
 | 14 | Rename to DeviceDeck, no PDI in UI/docs | PASS | grep; screenshots from the owner still show the old build's UI |
 | 15 | Settings migration from old identifier | PASS (automated) / NOT TESTED (real upgrade) | cargo tests |
@@ -26,8 +26,8 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 19 | Real screenshots in README | PASS (2) | owner's macOS captures, private values blurred; one shows a pre-fix UI |
 | 20 | README EN/ES, SECURITY, PRIVACY, CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG, templates | PASS (written) | files exist; not reviewed by a second person |
 | 21 | Licence | PASS | MIT (owner delegated); no legal review |
-| 22 | Installers install, launch and uninstall cleanly on macOS | BLOCKED | owner's Mac needed (the owner runs a dev build, not the new installer) |
-| 23 | Installers on Windows | BLOCKED | needs a Windows machine |
+| 22 | Installers install, launch and uninstall cleanly on macOS | PASS (REPORTED) | Owner tested the v1.0.0 installer on 2026-12-01 and reported it works; uninstall not itemised |
+| 23 | Installers on Windows | PASS (REPORTED) | Owner tested the v1.0.0 installer on 2026-12-01 and reported it works |
 | 24 | Intel macOS installer | NOT TESTED | not built (decision: not for 1.0) |
 | 25 | Code signing / notarization | BLOCKED | decision: unsigned; warnings documented |
 | 26 | Updater | N/A | none shipped by design |
@@ -35,4 +35,4 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 28 | Visual regression | PASS (foundation) | RAN: vitest imageDiff (5), cargo visual storage (2), Playwright baseline→same→changed with diff image. Same-machine only; limits documented |
 | 29 | Screenshots per project / multi-device export | PARTIAL (deferred past 1.0) | one file per device exists; flat folder kept on purpose; visual-regression images are per project |
 | 30 | Landing page content | PASS (content written, not deployed) | `site/index.html`, static, no scripts or external requests; hosting needs owner authorization |
-| 31 | Rename of the GitHub repository / visibility / releases | PARTIAL | DONE by owner 2026-12-01: repo renamed to `luisnian/devicedeck` and public; PR #1 merged to `main`. OPEN: private vulnerability reporting (off), GitHub Pages (workflow `pages` fails until Settings → Pages → Source = "GitHub Actions"), release `v1.0.0` not created (draft notes in docs/release/) |
+| 31 | Rename of the GitHub repository / visibility / releases | PASS | Repo `luisnian/devicedeck` public; PR #1 merged; private vulnerability reporting on; Pages live at luisnian.github.io/devicedeck/; release v1.0.0 published (macOS and Windows .zip); `main` protected by ruleset (owner) |
