@@ -1,0 +1,38 @@
+# Public release checklist (DeviceDeck 1.0)
+
+Status: **PASS** (verified, evidence given) · **FAIL** · **BLOCKED** (needs something outside this environment) · **NOT TESTED**.
+Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what the evidence column says.
+
+| # | Item | Status | Evidence / note |
+|---|---|---|---|
+| 1 | App compiles on macOS | PASS | CI run 46508409465 (macOS job success, same sources minus two test-only fixes). Latest run: no hosted runner available |
+| 2 | App compiles on Windows | PASS | CI run 46514266073 (tests + `tauri build` + artifact) |
+| 3 | Rust fmt / clippy `-D warnings` | PASS | CI quality job |
+| 4 | TypeScript check, unit tests | PASS | CI: tsc, vitest 76 |
+| 5 | Rust tests | PASS (Linux, Windows) | 67 tests; PTY tests run on Unix only |
+| 6 | Playwright e2e (simulated backend) | PASS | 44/44 in CI and locally; Chromium on Linux only |
+| 7 | `npm audit --omit=dev`, `cargo audit` | PASS | 0 vulnerabilities; cargo audit warnings on transitive Tauri deps listed in the audit |
+| 8 | `cargo deny`, secret scanner (gitleaks) | NOT TESTED | not set up |
+| 9 | Tauri capabilities least-privilege | PASS (reviewed) | no fs/shell/http plugin; `reveal-item-in-dir` unscoped (P2) |
+| 10 | Proxy SSRF policy and Host check | PASS (automated) | cargo tests; known gaps in docs/SECURITY.md |
+| 11 | Terminal: Unix process-group stop, kill-all | PASS | cargo tests on Linux |
+| 12 | Terminal on Windows (stop, children, resize) | NOT TESTED | no automated test; manual test needed |
+| 13 | First-run security notice | PASS | e2e `first run` |
+| 14 | Rename to DeviceDeck, no PDI in UI/docs | PASS | grep; screenshots from the owner still show the old build's UI |
+| 15 | Settings migration from old identifier | PASS (automated) / NOT TESTED (real upgrade) | cargo tests |
+| 16 | Logo and icons | PASS (first version) | `branding/`, `src-tauri/icons`; not yet seen in Dock/taskbar |
+| 17 | Device data vs Apple sources | PARTIAL | iPhone 18 Pro/Pro Max pixels verified 2026-12-01; others not re-verified |
+| 18 | Simulation limits stated in UI | PARTIAL | first-run notice; no persistent note near the preview |
+| 19 | Real screenshots in README | PASS (2) | owner's macOS captures, private values blurred; one shows a pre-fix UI |
+| 20 | README EN/ES, SECURITY, PRIVACY, CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG, templates | PASS (written) | files exist; not reviewed by a second person |
+| 21 | Licence | PASS | MIT (owner delegated); no legal review |
+| 22 | Installers install, launch and uninstall cleanly on macOS | BLOCKED | owner's Mac needed (the owner runs a dev build, not the new installer) |
+| 23 | Installers on Windows | BLOCKED | needs a Windows machine |
+| 24 | Intel macOS installer | NOT TESTED | not built (decision: not for 1.0) |
+| 25 | Code signing / notarization | BLOCKED | decision: unsigned; warnings documented |
+| 26 | Updater | N/A | none shipped by design |
+| 27 | Responsive test mode | FAIL | not implemented |
+| 28 | Visual regression | FAIL | not implemented |
+| 29 | Screenshots per project / multi-device export | PARTIAL | one file per device exists; no per-project folders |
+| 30 | Landing page content | NOT TESTED | not started |
+| 31 | Rename of the GitHub repository / visibility / releases | BLOCKED | owner authorization required; nothing published |

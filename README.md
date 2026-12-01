@@ -48,7 +48,7 @@ Requirements to run: macOS 11+ or Windows 10/11 with the WebView2 runtime. Node.
 
 ## Open a project and run a server
 
-1. *Projects → Open folder…* (or drop a recent project). DeviceDeck detects Node and Cloudflare Worker projects and fills in the command (`npm run dev`, `npx wrangler dev`…). If `node_modules` is missing it offers to install.
+1. *Projects → Open folder…* (or pick a recent project). DeviceDeck detects Node and Cloudflare Worker projects and fills in the command (`npm run dev`, `npx wrangler dev`…). If `node_modules` is missing it offers to install.
 2. Press **Start**, or type the command in the terminal. The URL the server prints is detected and opened in the preview.
 3. Pick a device, rotate it, zoom, or switch to 2–3 devices to compare. Use the camera button for a screenshot.
 

@@ -27,7 +27,7 @@ DeviceDeck stores no tokens or passwords. GitHub sync runs `gh` and `git` with f
 | Claim | Evidence |
 |---|---|
 | Proxy policy, Host check, redirects | Automated Rust tests (CI: Linux, Windows; macOS when a runner is available) |
-| UI/preview flows | 43 Playwright tests against a simulated backend in Chromium (CI, Linux) |
+| UI/preview flows | 44 Playwright tests against a simulated backend in Chromium (CI, Linux) |
 | `cargo audit`, `npm audit --omit=dev` | 0 vulnerabilities at 2026-11-30; `cargo audit` reports unmaintained/unsound warnings in transitive Tauri dependencies |
 | Not verified | WKWebView/WebView2 behaviour of origin pinning; Windows process cleanup; crash/orphan processes; independent security review |
 
