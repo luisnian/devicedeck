@@ -248,3 +248,26 @@ Decisions delegated by the owner on 2026-11-30: rename to DeviceDeck; **MIT** li
 | Installers installed and launched on real macOS/Windows | NOT TESTED | needs the owner's machines |
 
 Still open from §11: public docs (README rewrite, `README.es.md`, `SECURITY.md`, `docs/SECURITY.md`, `docs/PRIVACY.md`, `docs/DEVICE_SIMULATION.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, issue templates), device registry audit, real screenshots, `cargo deny`/gitleaks in CI, responsive test mode, visual regression foundation, proxy token / size limits, Windows PTY manual test.
+
+## 15. Final review (2026-12-01)
+
+State of branch `release/device-deck-1.0`: all work that can be done and verified without the owner is done. CI is green on Linux, Windows and macOS (quality, supply-chain, two desktop builds). `main` is untouched; nothing has been pushed to it, released, renamed or made public.
+
+**Added since §14:** responsive audit and visual regression (docs/VISUAL_REGRESSION.md), proxy hardening (resolved-IP check, connection cap, header timeout), cargo-deny + gitleaks job, per-device simulation note, static landing page.
+
+**Not done, and why**
+
+| Item | Reason |
+|---|---|
+| Installers on real macOS / Windows, uninstall, Dock/taskbar icon | needs the owner's machines (checklist 22, 23) |
+| Terminal on Windows (stop, child processes, resize) | no automated test exists; manual test (12) |
+| Real settings upgrade from the old identifier | automated only (15) |
+| Other device specs besides iPhone 18 Pro / Pro Max re-checked against Apple | not verified (17) |
+| Code signing, notarization, Intel build | decided out of 1.0 (24, 25) |
+| Repo rename, visibility, GitHub Pages, release, private vulnerability reporting | owner authorization / owner setting (31) |
+| Per-project screenshot folders | deferred; low value |
+| Docs reviewed by a second person; legal review of licences | not done |
+
+**Remaining residual risks:** no per-session proxy token; terminal is a real shell by design (first-run notice); GitHub Actions pinned to major tags, not SHAs; unsigned installers trigger OS warnings; `reveal-item-in-dir` is unscoped.
+
+**Release gate:** do not publish until rows 12, 22 and 23 are PASS on real machines and the owner has authorized row 31.
