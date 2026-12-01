@@ -41,6 +41,22 @@ jobs:
       - name: Dependency audit (production npm deps)
         run: npm audit --omit=dev
 
+  supply-chain:
+    name: licences, advisories, secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: cargo-deny (advisories, licences, bans, sources)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check
+      - name: gitleaks (secrets in history)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   desktop:
     name: build (${{ matrix.os }})
     needs: quality

@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased] — 1.0 preparation
 
 ### Added
+- CI supply-chain job: cargo-deny (advisories, licences, sources) and gitleaks; proxy now resolves names once, refuses link-local results, keeps `localhost` names on loopback, caps connections and times out slow header reads.
 - Checks dialog: responsive audit per device (confirmed / possible / advice findings) and visual regression (baseline, compare, diff image, per project, stored next to the screenshots).
 - First-run notice (terminal is not a sandbox; previews are not Safari/iOS).
 - New identity: DeviceDeck name, logo and icons; MIT licence.

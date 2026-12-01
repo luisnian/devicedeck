@@ -23,21 +23,25 @@ use hyper::body::Incoming;
 use hyper::header::{self, HeaderName, HeaderValue};
 use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode, Version};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::Duration;
 use tokio::io::copy_bidirectional;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::watch;
+use tokio::sync::{watch, Semaphore};
 
 pub const AGENT_JS: &str = include_str!("../assets/agent.js");
 const MAX_TRANSFORM_BYTES: usize = 32 * 1024 * 1024;
+/// Simultaneous browser connections served; further ones wait in the accept queue.
+const MAX_CONNECTIONS: usize = 128;
+/// A client must finish sending request headers within this time.
+const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 type Body = BoxBody<Bytes, hyper::Error>;
 
@@ -525,14 +529,56 @@ static TLS_LOCAL: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| {
     Arc::new(c)
 });
 
-async fn connect_upstream(target: &Target) -> Result<Box<dyn Io>, String> {
-    let tcp = tokio::time::timeout(
+/// Whether a resolved address may be connected to for this target.
+/// Link-local (cloud metadata) is never allowed, and a `localhost` name must
+/// resolve to loopback only, so a name cannot be re-pointed at other services
+/// between validation and connection (DNS rebinding).
+fn resolved_allowed(host: &str, ip: IpAddr) -> bool {
+    let class = classify_host(&ip.to_string());
+    if class == HostClass::LinkLocal {
+        return false;
+    }
+    if classify_host(host) == HostClass::Loopback {
+        return class == HostClass::Loopback;
+    }
+    true
+}
+
+/// Resolve once, filter, and return the addresses to connect to. Connecting to
+/// these addresses (not the name) avoids a second, different resolution.
+async fn resolve_checked(target: &Target) -> Result<Vec<SocketAddr>, String> {
+    let addrs: Vec<SocketAddr> = tokio::time::timeout(
         Duration::from_secs(5),
-        TcpStream::connect((target.host.as_str(), target.port)),
+        tokio::net::lookup_host((target.host.as_str(), target.port)),
     )
     .await
-    .map_err(|_| "connection timed out".to_string())?
-    .map_err(|e| format!("connection failed: {e}"))?;
+    .map_err(|_| "name lookup timed out".to_string())?
+    .map_err(|e| format!("name lookup failed: {e}"))?
+    .collect();
+    let ok: Vec<SocketAddr> = addrs
+        .iter()
+        .copied()
+        .filter(|a| resolved_allowed(&target.host, a.ip()))
+        .collect();
+    if ok.is_empty() {
+        return Err(if addrs.is_empty() {
+            format!("`{}` did not resolve to any address", target.host)
+        } else {
+            format!(
+                "`{}` resolves to an address that can not be previewed (link-local, or not loopback for a localhost name)",
+                target.host
+            )
+        });
+    }
+    Ok(ok)
+}
+
+async fn connect_upstream(target: &Target) -> Result<Box<dyn Io>, String> {
+    let addrs = resolve_checked(target).await?;
+    let tcp = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(&addrs[..]))
+        .await
+        .map_err(|_| "connection timed out".to_string())?
+        .map_err(|e| format!("connection failed: {e}"))?;
     if !target.tls {
         return Ok(Box::new(tcp));
     }
@@ -816,6 +862,7 @@ pub async fn start(target: Target, config: PreviewConfig) -> std::io::Result<Pro
     let state = ProxyState::new(target, config);
     state.port.store(port, Ordering::Relaxed);
     let (tx, rx) = watch::channel(false);
+    let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
 
     let st = state.clone();
     let mut accept_rx = rx.clone();
@@ -825,11 +872,15 @@ pub async fn start(target: Target, config: PreviewConfig) -> std::io::Result<Pro
                 _ = accept_rx.changed() => break,
                 acc = listener.accept() => {
                     let Ok((stream, _)) = acc else { continue };
+                    let Ok(permit) = permits.clone().acquire_owned().await else { break };
                     let st = st.clone();
                     let mut conn_rx = rx.clone();
                     tokio::spawn(async move {
                         let svc = service_fn(move |req| handle(st.clone(), req));
+                        let _permit = permit;
                         let conn = hyper::server::conn::http1::Builder::new()
+                            .timer(TokioTimer::new())
+                            .header_read_timeout(HEADER_READ_TIMEOUT)
                             .serve_connection(TokioIo::new(stream), svc)
                             .with_upgrades();
                         tokio::select! {
@@ -1458,5 +1509,38 @@ mod tests {
             rewrite_set_cookie("a=b; Path=/; Secure; SameSite=Lax; Domain=x.com"),
             "a=b; Path=/; SameSite=Lax"
         );
+    }
+
+    #[test]
+    fn resolved_addresses_are_checked() {
+        let v4 = |a: &str| a.parse::<IpAddr>().unwrap();
+        // metadata / link-local never
+        assert!(!resolved_allowed("example.com", v4("169.254.169.254")));
+        assert!(!resolved_allowed("localhost", v4("169.254.169.254")));
+        assert!(!resolved_allowed(
+            "example.com",
+            v4("::ffff:169.254.169.254")
+        ));
+        assert!(!resolved_allowed("example.com", v4("fe80::1")));
+        // a localhost name must stay on loopback
+        assert!(resolved_allowed("localhost", v4("127.0.0.1")));
+        assert!(resolved_allowed("localhost", v4("::1")));
+        assert!(!resolved_allowed("localhost", v4("10.0.0.5")));
+        assert!(!resolved_allowed("app.localhost", v4("93.184.216.34")));
+        // ordinary names / literals pass
+        assert!(resolved_allowed("example.com", v4("93.184.216.34")));
+        assert!(resolved_allowed("192.168.1.5", v4("192.168.1.5")));
+    }
+
+    #[tokio::test]
+    async fn localhost_resolves_to_loopback_only() {
+        let t = Target {
+            host: "localhost".into(),
+            port: 8080,
+            tls: false,
+            local: true,
+        };
+        let a = resolve_checked(&t).await.unwrap();
+        assert!(a.iter().all(|x| x.ip().is_loopback()));
     }
 }

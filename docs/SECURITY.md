@@ -14,6 +14,9 @@ A real terminal. Commands run through your login shell **with your user's permis
 ## Preview proxy
 
 - Listens on `127.0.0.1` on an ephemeral port; answers only requests whose `Host` is its own loopback address (blocks DNS-rebinding pages).
+- Resolves the target name once, never connects to link-local results (cloud metadata), keeps `localhost` names on loopback, and connects to the checked address rather than resolving again.
+- Serves at most 128 simultaneous connections and drops clients that do not finish sending headers within 30 s. Transformed (HTML/CSS) bodies are capped at 32 MiB.
+- No per-session token: any process of the same user can reach the proxy port. It forwards only to the one target you chose, and a local process could already reach a loopback target directly; for an external target (opt-in) this is a residual risk, accepted for 1.0.
 - Targets: loopback only by default. Private-network and public hosts require the *external hosts* setting. Link-local addresses (`169.254.0.0/16`, `fe80::/10`, including cloud metadata) are always refused, including IPv4-mapped IPv6 forms.
 - Redirects to other origins are returned to the page, never followed by the proxy. Self-signed certificates are accepted only for loopback/private targets; public hosts are verified.
 - **Known gaps:** no per-session secret (another process running as you can use the proxy); hostnames other than `localhost` are not re-checked after DNS resolution; no size or idle limits.
