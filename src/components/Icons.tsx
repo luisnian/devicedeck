@@ -17,6 +17,7 @@ export const IconStop = icon(<rect x="3.5" y="3.5" width="9" height="9" rx="1.8"
 export const IconRestart = icon(<><path d="M13 8a5 5 0 1 1-1.6-3.7" /><path d="M13 2.5v3h-3" /></>);
 export const IconTrash = icon(<><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8h5.8l.6-8" /></>);
 export const IconPlus = icon(<path d="M8 3v10M3 8h10" />);
+export const IconChecks = icon(<><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M5.2 8.2l1.8 1.8 3.4-3.6" /></>);
 export const IconX = icon(<path d="M4 4l8 8M12 4l-8 8" />);
 export const IconChevron = icon(<path d="M4 6l4 4 4-4" />);
 export const IconFolder = icon(<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.8h5A1.5 1.5 0 0 1 14 6.3v5.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z" />);

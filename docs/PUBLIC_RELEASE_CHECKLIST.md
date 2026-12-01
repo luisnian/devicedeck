@@ -31,8 +31,8 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 24 | Intel macOS installer | NOT TESTED | not built (decision: not for 1.0) |
 | 25 | Code signing / notarization | BLOCKED | decision: unsigned; warnings documented |
 | 26 | Updater | N/A | none shipped by design |
-| 27 | Responsive test mode | FAIL | not implemented |
-| 28 | Visual regression | FAIL | not implemented |
+| 27 | Responsive test mode | PASS (v1, heuristic) | RAN: 3 Playwright tests (overflow confirmed, advice levels, clean page); limits in docs/VISUAL_REGRESSION.md. Not run on real macOS/Windows by me |
+| 28 | Visual regression | PASS (foundation) | RAN: vitest imageDiff (5), cargo visual storage (2), Playwright baseline→same→changed with diff image. Same-machine only; limits documented |
 | 29 | Screenshots per project / multi-device export | PARTIAL | one file per device exists; no per-project folders |
 | 30 | Landing page content | NOT TESTED | not started |
 | 31 | Rename of the GitHub repository / visibility / releases | BLOCKED | owner authorization required; nothing published |

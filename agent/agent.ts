@@ -12,6 +12,7 @@
  *  - reports navigation state and handles back / forward / reload,
  *  - captures the visible viewport as a PNG.
  */
+import { runAudit } from "./audit";
 import { toPng } from "html-to-image";
 
 interface Insets {
@@ -299,7 +300,23 @@ const MARK = "__devicedeck";
   window.addEventListener("pagehide", () => post({ type: "unload" }));
 
   // ── screenshot ─────────────────────────────────────────────────────
-  async function capture(id: string, pixelRatio: number) {
+  /** Freeze animations/transitions/caret and wait for fonts so repeated captures match. */
+  async function stabilize(): Promise<() => void> {
+    const style = document.createElement("style");
+    style.setAttribute("data-devicedeck-stable", "");
+    style.textContent = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}";
+    document.head.appendChild(style);
+    try {
+      await document.fonts?.ready;
+    } catch {
+      /* fonts API unavailable */
+    }
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    return () => style.remove();
+  }
+
+  async function capture(id: string, pixelRatio: number, stable = false) {
+    const release = stable ? await stabilize() : null;
     try {
       const width = window.innerWidth;
       const height = window.innerHeight;
@@ -326,6 +343,8 @@ const MARK = "__devicedeck";
       post({ type: "capture-result", id, ok: true, dataUrl, width, height, pixelRatio });
     } catch (err) {
       post({ type: "capture-result", id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    } finally {
+      release?.();
     }
   }
 
@@ -358,7 +377,14 @@ const MARK = "__devicedeck";
         if (typeof m.url === "string") location.assign(m.url);
         break;
       case "capture":
-        void capture(String(m.id), Number(m.pixelRatio) || 1);
+        void capture(String(m.id), Number(m.pixelRatio) || 1, m.stable === true);
+        break;
+      case "audit":
+        try {
+          post({ type: "audit-result", id: String(m.id), ok: true, result: runAudit() });
+        } catch (err) {
+          post({ type: "audit-result", id: String(m.id), ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
         break;
       case "ping":
         report(true);

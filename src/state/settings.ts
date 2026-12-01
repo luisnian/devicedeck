@@ -59,8 +59,22 @@ export interface Settings {
     geo: GeoSettings;
   };
   screenshots: { dir: string | null };
+  /** Last visual-regression summary per project path (images live on disk). */
+  visual: Record<string, VisualSummary>;
   github: { dir: string | null; owner: string };
   terminal: { shell: ShellChoice; fontSize: number; history: string[]; serverHistory: string[] };
+}
+
+export interface VisualRow {
+  name: string;
+  device: string;
+  status: "same" | "changed" | "new" | "size";
+  /** Share of changed pixels, 0..1. */
+  ratio: number;
+}
+export interface VisualSummary {
+  baselineAt: string | null;
+  run: { at: string; url: string; results: VisualRow[] } | null;
 }
 
 export interface GeoSettings {
@@ -103,6 +117,7 @@ export function defaultSettings(): Settings {
     },
     preview: { mode: "proxy", safeAreaOverlay: false, systemUi: true, touch: true, allowExternal: false, geo: { enabled: false, lat: GEO_PRESETS[0].lat, lon: GEO_PRESETS[0].lon, label: GEO_PRESETS[0].label } },
     screenshots: { dir: null },
+    visual: {},
     github: { dir: null, owner: "" },
     terminal: { shell: "default", fontSize: 12.5, history: [], serverHistory: [] },
   };
@@ -119,6 +134,28 @@ function normalizeGeo(v: unknown, d: GeoSettings): GeoSettings {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+function normalizeVisual(v: unknown): Record<string, VisualSummary> {
+  const out: Record<string, VisualSummary> = {};
+  if (!isObj(v)) return out;
+  const isoOrNull = (x: unknown) => (typeof x === "string" && x.length <= 40 ? x : null);
+  for (const [path, raw] of Object.entries(v).slice(0, 50)) {
+    if (!isObj(raw) || path.length > 1024) continue;
+    let run: VisualSummary["run"] = null;
+    if (isObj(raw.run) && Array.isArray(raw.run.results)) {
+      const results: VisualRow[] = [];
+      for (const r of raw.run.results.slice(0, 12)) {
+        if (!isObj(r) || typeof r.name !== "string" || typeof r.device !== "string") continue;
+        const status = r.status === "same" || r.status === "changed" || r.status === "new" || r.status === "size" ? r.status : null;
+        if (!status) continue;
+        results.push({ name: r.name.slice(0, 160), device: r.device.slice(0, 80), status, ratio: typeof r.ratio === "number" && r.ratio >= 0 && r.ratio <= 1 ? r.ratio : 0 });
+      }
+      run = { at: isoOrNull(raw.run.at) ?? "", url: typeof raw.run.url === "string" ? raw.run.url.slice(0, 500) : "", results };
+    }
+    out[path] = { baselineAt: isoOrNull(raw.baselineAt), run };
+  }
+  return out;
+}
+
 const str = (v: unknown, d: string | null): string | null => (typeof v === "string" && v.length > 0 ? v : d);
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const num = (v: unknown, d: number, lo: number, hi: number) =>
@@ -206,6 +243,7 @@ export function normalizeSettings(raw: unknown): Settings {
   d.language = raw.language === "en" || raw.language === "es" ? raw.language : "auto";
 
   d.screenshots.dir = str(isObj(raw.screenshots) ? raw.screenshots.dir : null, null);
+  d.visual = normalizeVisual(raw.visual);
   const gh = isObj(raw.github) ? raw.github : {};
   d.github = { dir: str(gh.dir, null), owner: typeof gh.owner === "string" && /^[A-Za-z0-9-]{0,39}$/.test(gh.owner.trim()) ? gh.owner.trim() : "" };
 

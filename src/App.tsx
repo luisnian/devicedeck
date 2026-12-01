@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChecksDialog } from "./components/Checks";
 import { ConfirmDialog, FirstRunNotice, GithubDialog, SettingsDialog, Toasts } from "./components/Dialogs";
 import { Sidebar } from "./components/Sidebar";
 import { Workspace } from "./components/Workspace";
@@ -122,6 +123,7 @@ export default function App() {
       )}
       <ConfirmDialog />
       <FirstRunNotice />
+      <ChecksDialog />
       <SettingsDialog />
       <GithubDialog />
       <Toasts />

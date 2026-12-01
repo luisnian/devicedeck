@@ -170,6 +170,15 @@ export function createMockBackend(): Backend {
       store.push({ dir, fileName, bytes: dataBase64.length });
       return `${dir}/${fileName}`;
     },
+    async visualWrite(dir, project, kind, name, dataBase64) {
+      const w = window as unknown as { __DD_VISUAL__?: Record<string, string> };
+      (w.__DD_VISUAL__ ??= {})[`${dir}|${project}|${kind}|${name}`] = dataBase64.replace(/^data:image\/png;base64,/, "");
+      return `${dir}/${project}/visual/${kind}/${name}.png`;
+    },
+    async visualRead(dir, project, kind, name) {
+      const w = window as unknown as { __DD_VISUAL__?: Record<string, string> };
+      return w.__DD_VISUAL__?.[`${dir}|${project}|${kind}|${name}`] ?? null;
+    },
     async previewOpen(url, _config: PreviewConfig) {
       const u = new URL(url);
       return {

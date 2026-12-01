@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased] — 1.0 preparation
 
 ### Added
+- Checks dialog: responsive audit per device (confirmed / possible / advice findings) and visual regression (baseline, compare, diff image, per project, stored next to the screenshots).
 - First-run notice (terminal is not a sandbox; previews are not Safari/iOS).
 - New identity: DeviceDeck name, logo and icons; MIT licence.
 - Settings are migrated from the previous app identifier on first launch.

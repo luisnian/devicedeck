@@ -75,6 +75,8 @@ pub fn run() {
             commands::settings_load,
             commands::settings_save,
             commands::save_screenshot,
+            commands::visual_write,
+            commands::visual_read,
             commands::preview_open,
             commands::preview_update,
             commands::preview_close,

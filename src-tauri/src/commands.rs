@@ -175,6 +175,28 @@ pub fn save_screenshot(
     fsops::save_png(&dir, &file_name, &data_base64).map(|p| p.to_string_lossy().into_owned())
 }
 
+#[tauri::command]
+pub fn visual_write(
+    dir: String,
+    project: String,
+    kind: String,
+    name: String,
+    data_base64: String,
+) -> Result<String, String> {
+    fsops::visual_write(&dir, &project, &kind, &name, &data_base64)
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn visual_read(
+    dir: String,
+    project: String,
+    kind: String,
+    name: String,
+) -> Result<Option<String>, String> {
+    fsops::visual_read(&dir, &project, &kind, &name)
+}
+
 // ── preview proxy ──
 
 #[derive(Serialize)]

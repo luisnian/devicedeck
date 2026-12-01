@@ -157,6 +157,82 @@ pub fn sanitize_filename(name: &str) -> String {
     out
 }
 
+/// Visual-regression image kinds; each lives in its own folder.
+const VISUAL_KINDS: [&str; 3] = ["baseline", "current", "diff"];
+
+fn visual_path(
+    dir: &str,
+    project: &str,
+    kind: &str,
+    name: &str,
+    create: bool,
+) -> Result<PathBuf, String> {
+    if !VISUAL_KINDS.contains(&kind) {
+        return Err("unknown image kind".into());
+    }
+    let root = expand_home(dir);
+    if !root.is_dir() {
+        return Err(format!("folder `{}` does not exist", root.display()));
+    }
+    let project = sanitize_filename(project);
+    let project = project.trim_end_matches(".png");
+    let folder = root.join(project).join("visual").join(kind);
+    if create {
+        fs::create_dir_all(&folder)
+            .map_err(|e| format!("cannot create `{}`: {e}", folder.display()))?;
+    }
+    Ok(folder.join(sanitize_filename(name)))
+}
+
+/// Write (or replace) a visual-regression PNG at
+/// `<dir>/<project>/visual/<kind>/<name>.png`.
+pub fn visual_write(
+    dir: &str,
+    project: &str,
+    kind: &str,
+    name: &str,
+    data_b64: &str,
+) -> Result<PathBuf, String> {
+    let payload = data_b64
+        .strip_prefix("data:image/png;base64,")
+        .unwrap_or(data_b64);
+    let bytes = B64
+        .decode(payload.trim())
+        .map_err(|_| "image data is not valid base64".to_string())?;
+    if bytes.len() < 33 || bytes[..8] != PNG_MAGIC {
+        return Err("image data is not a PNG image".into());
+    }
+    if bytes.len() > MAX_PNG_BYTES {
+        return Err("image is too large".into());
+    }
+    let path = visual_path(dir, project, kind, name, true)?;
+    let tmp = path.with_extension("png.tmp");
+    fs::write(&tmp, &bytes).map_err(|e| format!("cannot write image: {e}"))?;
+    fs::rename(&tmp, &path).map_err(|e| format!("cannot replace image: {e}"))?;
+    Ok(path)
+}
+
+/// Read a visual-regression PNG as base64; `None` when it does not exist.
+pub fn visual_read(
+    dir: &str,
+    project: &str,
+    kind: &str,
+    name: &str,
+) -> Result<Option<String>, String> {
+    let path = visual_path(dir, project, kind, name, false)?;
+    match fs::metadata(&path) {
+        Ok(m) if m.is_file() && m.len() as usize <= MAX_PNG_BYTES => {}
+        Ok(_) => return Err("image is not readable".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("cannot read image: {e}")),
+    }
+    let bytes = fs::read(&path).map_err(|e| format!("cannot read image: {e}"))?;
+    if bytes.len() < 33 || bytes[..8] != PNG_MAGIC {
+        return Err("stored file is not a PNG image".into());
+    }
+    Ok(Some(B64.encode(bytes)))
+}
+
 /// Save a PNG (base64) into `dir`, never overwriting an existing file.
 pub fn save_png(dir: &str, file_name: &str, data_b64: &str) -> Result<PathBuf, String> {
     let dir = expand_home(dir);
@@ -321,5 +397,54 @@ mod tests {
         .unwrap();
         let info = describe_project_dir(d.path().to_str().unwrap()).unwrap();
         assert_eq!(info.suggested_command.as_deref(), Some("npm start"));
+    }
+
+    #[test]
+    fn visual_images_are_written_replaced_and_read_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_str().unwrap();
+        let mut png = PNG_MAGIC.to_vec();
+        png.extend_from_slice(&[0u8; 40]);
+        let b64 = B64.encode(&png);
+        assert_eq!(
+            visual_read(dir, "My App", "baseline", "home__iPhone").unwrap(),
+            None
+        );
+        let p = visual_write(dir, "My App", "baseline", "home__iPhone", &b64).unwrap();
+        assert!(
+            p.ends_with("My_App/visual/baseline/home__iPhone.png"),
+            "{p:?}"
+        );
+        png.push(1);
+        visual_write(dir, "My App", "baseline", "home__iPhone", &B64.encode(&png)).unwrap();
+        let back = visual_read(dir, "My App", "baseline", "home__iPhone")
+            .unwrap()
+            .unwrap();
+        assert_eq!(B64.decode(back).unwrap(), png, "replaced, not duplicated");
+        assert_eq!(fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn visual_paths_cannot_escape_and_reject_non_png() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_str().unwrap();
+        let mut png = PNG_MAGIC.to_vec();
+        png.extend_from_slice(&[0u8; 40]);
+        let b64 = B64.encode(&png);
+        assert!(visual_write(dir, "p", "../etc", "x", &b64).is_err());
+        assert!(visual_write(
+            dir,
+            "p",
+            "baseline",
+            "x",
+            &B64.encode(b"not a png at all, just text........")
+        )
+        .is_err());
+        let p = visual_write(dir, "../../evil", "diff", "../../../x", &b64).unwrap();
+        assert!(p.starts_with(tmp.path()), "{p:?}");
+        assert!(visual_read(dir, "p", "baseline", "../../../etc/passwd")
+            .unwrap()
+            .is_none());
+        assert!(visual_read("/definitely/missing/dir", "p", "baseline", "x").is_err());
     }
 }

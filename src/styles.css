@@ -368,3 +368,27 @@ input[type="checkbox"]:focus-visible { outline: 2px solid rgba(10,132,255,.7); o
 
 /* The status pill is never squeezed: in a narrow sidebar it drops to its own line instead of being cut ("En mar…"). */
 .server-row .pill { max-width: none; flex: none; overflow: visible; text-overflow: clip; }
+
+/* Checks dialog (responsive audit + visual regression) */
+.ck-dialog { width: 720px; }
+.ck-head { display: flex; align-items: center; justify-content: space-between; }
+.ck-tabs { margin: 8px 0 12px; }
+.ck-tab { width: auto; padding: 0 12px; }
+.ck-actions { margin: 8px 0 12px; display: flex; gap: 8px; }
+.ck-dev { margin: 14px 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.ck-dev h4 { margin: 0 0 6px; font-size: 13px; }
+.ck-dev h4 small { color: var(--muted); font-weight: 400; }
+.ck-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+.ck-f { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; font-size: 12px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.04); border-left: 3px solid var(--border-strong); }
+.ck-f code { font-size: 11px; color: var(--muted); }
+.ck-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+.ck-lvl { font-size: 11px; font-weight: 600; margin-top: 6px; }
+.ck-confirmed, .ck-v-changed, .ck-v-size { border-left-color: #ff5a5f; }
+.ck-possible { border-left-color: #f5a623; }
+.ck-advice, .ck-v-new { border-left-color: #5ac8fa; }
+.ck-v-same { border-left-color: #34c759; }
+.ck-legend { margin-top: 12px; }
+.ck-imgs { display: flex; gap: 8px; width: 100%; margin-top: 6px; }
+.ck-imgs figure { margin: 0; flex: 1; min-width: 0; }
+.ck-imgs img { width: 100%; max-height: 260px; object-fit: contain; background: #000; border-radius: 6px; }
+.ck-imgs figcaption { font-size: 10px; color: var(--muted); text-align: center; }
