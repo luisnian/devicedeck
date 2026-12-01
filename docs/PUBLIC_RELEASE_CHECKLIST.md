@@ -12,7 +12,7 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 5 | Rust tests | PASS (Linux, Windows, macOS) | 67 tests; PTY tests run on Unix only |
 | 6 | Playwright e2e (simulated backend) | PASS | 44/44 in CI and locally; Chromium on Linux only |
 | 7 | `npm audit --omit=dev`, `cargo audit` | PASS | 0 vulnerabilities; cargo audit warnings on transitive Tauri deps listed in the audit |
-| 8 | `cargo deny`, secret scanner (gitleaks) | PASS (licences, bans, sources) / NOT TESTED (advisories, gitleaks) | RAN locally: `cargo deny check licenses bans sources` ok. Advisory DB and gitleaks need network: run by the new CI job `supply-chain`, result below |
+| 8 | `cargo deny`, secret scanner (gitleaks) | PASS | RAN: CI run 46594625383, job `supply-chain` (advisories, licences, bans, sources + gitleaks over full history) green |
 | 9 | Tauri capabilities least-privilege | PASS (reviewed) | no fs/shell/http plugin; `reveal-item-in-dir` unscoped (P2) |
 | 10 | Proxy SSRF policy and Host check | PASS (automated) | cargo tests; known gaps in docs/SECURITY.md |
 | 11 | Terminal: Unix process-group stop, kill-all | PASS | cargo tests on Linux |
