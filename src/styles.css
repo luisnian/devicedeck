@@ -115,7 +115,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 
 /* ───────── server bar ───────── */
 .serverbar { flex: none; padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
-.server-row { display: flex; align-items: center; gap: 6px; }
+.server-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .prompt-mark { color: var(--faint); font-family: var(--mono); width: 12px; text-align: center; }
 .cmd-input { flex: 1; font-size: 12.5px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 500; background: var(--surface); border: 1px solid var(--border); color: var(--muted); max-width: 55%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -365,3 +365,6 @@ input[type="checkbox"]:focus-visible { outline: 2px solid rgba(10,132,255,.7); o
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.22); border-radius: 5px; border: 2.5px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.36); background-clip: content-box; }
+
+/* The status pill is never squeezed: in a narrow sidebar it drops to its own line instead of being cut ("En mar…"). */
+.server-row .pill { max-width: none; flex: none; overflow: visible; text-overflow: clip; }

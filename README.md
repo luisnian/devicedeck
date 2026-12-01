@@ -1,68 +1,104 @@
+<p align="center"><img src="branding/logo.svg" width="96" alt="DeviceDeck logo"></p>
+
 # DeviceDeck
 
-Native desktop app (macOS and Windows) to preview **local web apps inside realistic Apple device frames**, with a real terminal and dev-server manager beside it. Independent of any other project. No accounts, analytics, telemetry or network calls of its own.
+**Build locally. Preview everywhere.**
 
-Stack: Tauri 2 · Rust · React · TypeScript · Vite · xterm.js · Zustand · Playwright.
+DeviceDeck is a local development workspace that combines an integrated terminal, local web server management and realistic device previews in one desktop application (macOS and Windows).
+
+> Status: pre-release (0.x). Not yet published; no signed installers. See [docs/PUBLIC_RELEASE_AUDIT.md](docs/PUBLIC_RELEASE_AUDIT.md) for the honest state of the release.
+
+<p align="center"><img src="docs/images/preview-iphone-terminal.png" alt="DeviceDeck on macOS: terminal running a Cloudflare Worker on the left, the site in an iPhone 18 Pro Max frame on the right" width="900"></p>
+
+<sub>Real screenshot taken on macOS (Spanish UI); private values in the terminal are blurred. English and Spanish are both supported.</sub>
+
+DeviceDeck is an independent tool. It is **not** an Apple product and it does **not** reproduce Safari or iOS exactly; see [Simulation limits](#simulation-limits).
 
 ## What it does
 
-- **Left (≈35 %) terminal, right (≈65 %) workspace**, draggable divider (remembered; keyboard ←/→; double-click resets).
-- **Real PTY terminal** (login shell; PowerShell/cmd on Windows): ANSI colour, Ctrl+C/D, resize, scrollback, history, multiple tabs.
-- **Dev server manager**: Start / Stop / Restart, status never says “running” before the process exists and the URL answers, exit codes, port-in-use warning, no orphaned processes on quit.
-- **URL auto-detection** from output (`Local:`, `Network:`, `localhost`, `127.0.0.1`, Vite, Next…). No hard-coded port. Manual URL also works.
-- **Devices**: iPhone 12, iPhone 18 Pro, iPhone 18 Pro Max, iPad mini, iPad Pro 11″, iPad Pro 13″, MacBook Pro 16″ + custom (concept) profiles. Each shows a *Verified* or *Concept* badge and its sources.
-- **CSS frames** (notch / Dynamic Island, buttons, bezel, status bar, home indicator), portrait/landscape, zoom Fit/50/75/100/125/custom. Zoom never changes the CSS viewport.
-- **Safe-area simulation**: `env(safe-area-inset-*)` and `viewport-fit=cover`; overlay distinguishes frame, viewport and safe area.
-- **Comparison mode**: 1–3 devices, shared server/URL, independent orientation and zoom, synchronized reload.
-- **Screenshots**: PNG of the viewport only, to a chosen folder, `Project_Device_Date_Time.png`; one per device in comparison mode.
-- **MacBook Pro 16″** with notch and base: full-screen or a **resizable macOS window** (drag the title bar/edges, presets 1440×900, 1280×800…) to see a desktop app at real window sizes before compiling.
-- **Simulated geolocation** (pin button): preset places or custom lat/lon reach `navigator.geolocation` with no permission prompt.
-- **HTTPS** previews through the proxy (self-signed local certs accepted; public hosts verified).
-- Touch emulation, per-device User-Agent, back/forward/reload, loading bar, connection-error screen, recent projects, remembered settings.
+- **Terminal + preview side by side.** A real PTY terminal (your login shell; PowerShell/cmd on Windows) with tabs, history and scrollback, next to a preview workspace.
+- **Dev server manager.** Start, stop, restart; the status says "running" only when the process exists and the URL answers; exit codes; port-in-use warning; child processes are stopped when you quit.
+- **URL auto-detection** from server output (Vite, Next, Wrangler…), or type any URL.
+- **Project detection.** Open a folder and DeviceDeck recognises Node projects and Cloudflare Workers (`wrangler`), proposes the right command and offers to install dependencies.
+- **Device previews.** iPhone 12, iPhone 18 Pro / Pro Max, iPad mini, iPad Pro 11″ / 13″, MacBook Pro 16″ and a custom profile. Frames, portrait/landscape, zoom, safe-area simulation, per-device User-Agent, touch emulation.
+- **Compare 1–3 devices** at once with a shared server, independent orientation/zoom and synchronized reload.
+- **MacBook window mode**: a resizable macOS-style window to check a desktop layout at real window sizes.
+- **Screenshots** of the viewport (`Project_Device_Date_Time.png`), one per device in comparison mode.
+- **Per-project profiles** (command, devices, zoom, orientation, switches), several servers in the background, GitHub sync, device-only mode, side-panel toggle, English/Spanish UI.
 
-## Run it
+<p align="center"><img src="docs/images/empty-state.png" alt="DeviceDeck with a project open and no preview yet" width="900"></p>
+
+## Platforms
+
+| Platform | Preview engine | Status |
+|---|---|---|
+| macOS 11+ (Apple Silicon) | WKWebView (WebKit) | Built in CI; author uses it daily |
+| Windows 10/11 | WebView2 (Chromium) | Built and unit-tested in CI; manual test pending |
+| macOS Intel | — | No installer yet |
+| Linux | — | Development and CI only |
+
+## Install
+
+There is no public release yet. Until there is one, build from source (below) or take the installers from a CI run's artifacts. Installers are **not signed or notarized**:
+
+- macOS: Gatekeeper will refuse the first launch; right-click the app and choose *Open* (or allow it in *System Settings → Privacy & Security*).
+- Windows: SmartScreen shows "unknown publisher"; choose *More info → Run anyway*.
+
+Requirements to run: macOS 11+ or Windows 10/11 with the WebView2 runtime. Node.js, `git` and the GitHub CLI are needed only for the features that use them.
+
+## Open a project and run a server
+
+1. *Projects → Open folder…* (or drop a recent project). DeviceDeck detects Node and Cloudflare Worker projects and fills in the command (`npm run dev`, `npx wrangler dev`…). If `node_modules` is missing it offers to install.
+2. Press **Start**, or type the command in the terminal. The URL the server prints is detected and opened in the preview.
+3. Pick a device, rotate it, zoom, or switch to 2–3 devices to compare. Use the camera button for a screenshot.
+
+Shortcuts: <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd> toggles the side panel, <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> shows only the device(s), <kbd>Esc</kbd> exits.
+
+## Simulation limits
+
+Previews run in your operating system's web engine, not in Safari on a real device:
+
+- **macOS** uses WKWebView, close to Safari's engine but not identical. **Windows** uses WebView2 (Chromium), so rendering and feature support can differ noticeably from Safari on iOS.
+- Touch, the on-screen keyboard, scrolling physics, system fonts, dynamic viewport behaviour and many iOS-specific features are approximated or absent.
+- Display resolution and pixel density come from Apple's published specifications; **safe areas, bezels and corner radii are approximations**. Every profile shows its provenance in the app.
+
+Details: [docs/DEVICE_SIMULATION.md](docs/DEVICE_SIMULATION.md).
+
+## Security and privacy
+
+- The terminal runs **with your user's permissions and is not a sandbox**. Anything you or a project's scripts run can read, change or delete your files.
+- DeviceDeck has no telemetry, accounts or updater. Network traffic happens only when you start it: previewing external hosts, GitHub sync (through `git` and `gh`), and whatever the pages you preview request. See [docs/PRIVACY.md](docs/PRIVACY.md).
+- The preview proxy listens on `127.0.0.1`, previews loopback hosts by default, refuses link-local addresses and never disables web security. See [docs/SECURITY.md](docs/SECURITY.md) for the model and its limits, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Build from source
 
 ```bash
-npm install
+npm ci
 npm run tauri dev        # desktop app
-npm run dev:web          # UI only in a browser with a simulated backend
+npm run dev:web          # UI in a browser with a simulated backend
+npm run tauri build      # installers for the current OS
+npm run test:all         # typecheck + vitest + cargo test + Playwright
 ```
 
-Requirements: Node 20+, Rust stable, and the Tauri 2 platform prerequisites (Xcode CLT on macOS; WebView2 + MSVC build tools on Windows; webkit2gtk on Linux).
+Requirements: Node 20+, Rust stable and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). More in [docs/BUILD.md](docs/BUILD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/TESTING.md](docs/TESTING.md).
 
-## Test
+Built with Tauri 2, Rust, React, TypeScript, Vite, xterm.js, Zustand and Playwright.
 
-```bash
-npm run test:all   # typecheck + vitest + cargo test + Playwright
-```
+## Roadmap
 
-See [docs/TESTING.md](docs/TESTING.md) for the manual checklist, [docs/BUILD.md](docs/BUILD.md) for installers, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEVICES.md](docs/DEVICES.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **1.0** — security reviewed, stable, documented, tested installers, real screenshots.
+- **1.1** — workflow: favourites, richer screenshots, responsive checks.
+- **1.5** — visual regression across devices, reports, custom profiles.
+- **2.0** — research: official simulators, more devices, inspection tools.
 
-## Security & privacy
+Details and what is already done: [docs/PUBLIC_RELEASE_AUDIT.md](docs/PUBLIC_RELEASE_AUDIT.md).
 
-- The terminal runs **with your OS user’s permissions**, exactly like Terminal.app / PowerShell. Only run commands you trust.
-- The frontend can only call a fixed set of typed Tauri commands. It never supplies an executable path (shells are a fixed enum) and there is no “run arbitrary command” bridge beyond the PTY you type into.
-- The preview proxy listens on `127.0.0.1` only, targets loopback/private hosts by default, and **never disables web security**.
-- Everything is stored locally in the app’s config directory (`settings.json`).
+## Report a bug
 
-## Perfiles por proyecto e idioma
+Open an [issue](../../issues/new/choose) with your OS, DeviceDeck version and steps to reproduce. For security problems use the private channel in [SECURITY.md](SECURITY.md).
 
-- **Perfil por proyecto.** Cada proyecto recuerda su comando, nº de dispositivos (1–3), dispositivo, orientación, zoom, ventana del Mac, ubicación simulada y los interruptores de vista previa. Al abrirlo desde *Proyectos recientes* se restaura todo de un clic. Opción «Arrancar el servidor al abrir este proyecto».
-- **Varios servidores a la vez.** Cambiar de proyecto ya no detiene nada: los terminales y el servidor del proyecto anterior siguen en segundo plano (punto verde en el menú) y al volver recuperas su terminal y su URL. El botón ■ del menú los cierra.
-- **Idioma.** Español e inglés; *Ajustes → Idioma* (Automático sigue al sistema).
+## License
 
-## Detección automática de proyectos
+[MIT](LICENSE). See [docs/LICENSING.md](docs/LICENSING.md) for the decision and dependency licences.
 
-Al abrir una carpeta por primera vez, la app detecta el tipo y arranca sola: **Worker de Cloudflare** (`wrangler.toml/json/jsonc` → `npx wrangler dev`, o el script del `package.json` si ya usa wrangler; puerto 8787 por defecto) o proyecto **Node** (`dev`/`start`/`serve`). Si falta `node_modules`, ofrece ejecutar `<gestor> install` en vez de fallar. La URL que imprime el servidor se abre en el visor.
-
-## Sincronizar proyectos de GitHub
-
-*Menú de proyectos → «Sincronizar proyectos de GitHub…»* clona en `~/Downloads/github` (en Windows, `C:\Users\<tu usuario>\github`; configurable en Ajustes → GitHub) los repositorios tuyos que falten y hace `git pull --ff-only` en los que ya existen. No fusiona, sobrescribe ni borra nada: si un repo tiene cambios locales divergentes, se marca como fallido y no se toca. Excluye los archivados. Requiere `git` y la [GitHub CLI](https://cli.github.com) con sesión iniciada una vez (`gh auth login`); la app no guarda ni pide credenciales. Opcionalmente puedes indicar otro usuario u organización.
-
-## Panel lateral
-
-El botón de la esquina superior izquierda de la barra (o **Ctrl/⌘+B**) oculta el panel del terminal para dar todo el ancho a la vista previa; el estado se recuerda. El servidor y los terminales siguen funcionando mientras está oculto.
-
-## Solo el dispositivo
-
-El botón de marco con dispositivo en la barra (o **Ctrl/⌘+Shift+F**) deja a pantalla completa únicamente el dispositivo (o los 2–3 de la comparación), sin panel lateral, barras ni textos. **Esc** o el botón «Salir» que aparece arriba a la derecha al acercar el ratón vuelven a la vista normal; el servidor sigue funcionando. Los ajustes de zoom, orientación y ventana se conservan.
+Documentation in Spanish: [README.es.md](README.es.md).

@@ -463,3 +463,16 @@ test.describe("first run", () => {
     await expect(page.getByTestId("first-run-notice")).toHaveCount(0);
   });
 });
+
+
+test("server status label is never truncated in a narrow sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await open(page);
+  const pill = page.getByTestId("server-status");
+  await expect(pill).toBeVisible();
+  const clipped = await pill.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(clipped).toBe(false);
+  const box = await pill.boundingBox();
+  const side = await page.getByTestId("server-start").boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(side!.x + 460);
+});
