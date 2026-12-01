@@ -35,4 +35,4 @@ Updated 2026-12-01 on branch `release/device-deck-1.0`. A PASS only means what t
 | 28 | Visual regression | PASS (foundation) | RAN: vitest imageDiff (5), cargo visual storage (2), Playwright baseline→same→changed with diff image. Same-machine only; limits documented |
 | 29 | Screenshots per project / multi-device export | PARTIAL (deferred past 1.0) | one file per device exists; flat folder kept on purpose; visual-regression images are per project |
 | 30 | Landing page content | PASS (content written, not deployed) | `site/index.html`, static, no scripts or external requests; hosting needs owner authorization |
-| 31 | Rename of the GitHub repository / visibility / releases | BLOCKED | owner authorization required; nothing published |
+| 31 | Rename of the GitHub repository / visibility / releases | PARTIAL | DONE by owner 2026-12-01: repo renamed to `luisnian/devicedeck` and public; PR #1 merged to `main`. OPEN: private vulnerability reporting (off), GitHub Pages (workflow `pages` fails until Settings → Pages → Source = "GitHub Actions"), release `v1.0.0` not created (draft notes in docs/release/) |
