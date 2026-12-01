@@ -271,3 +271,7 @@ State of branch `release/device-deck-1.0`: all work that can be done and verifie
 **Remaining residual risks:** no per-session proxy token; terminal is a real shell by design (first-run notice); GitHub Actions pinned to major tags, not SHAs; unsigned installers trigger OS warnings; `reveal-item-in-dir` is unscoped.
 
 **Release gate:** do not publish until rows 12, 22 and 23 are PASS on real machines and the owner has authorized row 31.
+
+## 16. Release closed (2026-12-01)
+
+The release gate in §15 was met: rows 12, 22 and 23 were tested by the owner on real machines (REPORTED, not independently verified), and the owner authorized and performed the publication. v1.0.0 is public. Still open and tracked for later: signing/notarization, Intel macOS, per-project screenshot folders, SHA-pinned Actions, per-session proxy token, second-person doc review. Version numbers in `package.json` and `Cargo.toml` still read 0.1.0.
